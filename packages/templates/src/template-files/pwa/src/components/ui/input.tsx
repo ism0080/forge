@@ -2,11 +2,7 @@ import type React from "react";
 import { Input as InputPrimitive } from "@base-ui/react/input";
 import { cn } from "@/lib/utils";
 
-function Input({
-  className,
-  type,
-  ...props
-}: React.ComponentProps<"input">): React.ReactElement {
+function Input({ className, type, ...props }: React.ComponentProps<"input">): React.ReactElement {
   return (
     <InputPrimitive
       data-slot="input"

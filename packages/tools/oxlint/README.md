@@ -1,7 +1,7 @@
 # @ism0080/oxlint-plugin-forge
 
-Reusable Oxlint rules for Forge projects. Rules are grouped into `core`, `effect`, `react`, and
-`xstate` profiles.
+Reusable Oxlint rules for Forge projects. Rules are grouped into `architecture`, `core`, `effect`,
+`react`, and `xstate` profiles.
 
 JavaScript plugins must be registered separately from their rules. Use an explicit alias so rule
 names remain stable if the package name changes:

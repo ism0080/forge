@@ -185,10 +185,10 @@ const job = await client.jobs.create({
   payload: { kind: "cleanup" },
 });
 
-await client.jobs.list();                 // all jobs for the site
-await client.jobs.get(job.id);            // by id
+await client.jobs.list(); // all jobs for the site
+await client.jobs.get(job.id); // by id
 await client.jobs.update(job.id, { enabled: false, expectedVersion: job.version });
-await client.jobs.run(job.id);            // run immediately
+await client.jobs.run(job.id); // run immediately
 await client.jobs.delete(job.id, job.version + 1);
 ```
 
@@ -206,10 +206,10 @@ data/db/{siteId}.sqlite
 
 Storage is server-side configuration; site code and the SDK collection API above are unchanged:
 
-| Variable                | Default     | Description                                                          |
-| ----------------------- | ----------- | -------------------------------------------------------------------- |
-| `DATABASE_ROOT`         | `./data/db` | Directory holding `{siteId}.sqlite` files                            |
-| `SITE_DB_IDLE_TTL_MS`   | `300000`    | Milliseconds an idle per-site SQLite connection stays open before it is closed and reaped |
+| Variable              | Default     | Description                                                                               |
+| --------------------- | ----------- | ----------------------------------------------------------------------------------------- |
+| `DATABASE_ROOT`       | `./data/db` | Directory holding `{siteId}.sqlite` files                                                 |
+| `SITE_DB_IDLE_TTL_MS` | `300000`    | Milliseconds an idle per-site SQLite connection stays open before it is closed and reaped |
 
 Migration safeguards are configurable with `DB_MIGRATION_MAX_COUNT` (default `100`), `DB_MIGRATION_MAX_BYTES` (default `1000000`), `DB_MIGRATION_MAX_BUNDLE_BYTES` (default `5000000`), and `DB_MIGRATION_TIMEOUT_MS` (default `30000`). The timeout is checked between SQLite statements; `node:sqlite` cannot interrupt a synchronous statement already in progress.
 

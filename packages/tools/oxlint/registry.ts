@@ -1,3 +1,5 @@
+import { noNodeRuntimeImportRule } from "./rules/architecture/no-node-runtime-import.ts";
+import { noServerImportRule } from "./rules/architecture/no-server-import.ts";
 import { noArrayFilterMapRule } from "./rules/anti-slop/no-array-filter-map.ts";
 import { noChainedTypeAssertionsRule } from "./rules/anti-slop/no-chained-type-assertions.ts";
 import { noConditionalEmptyObjectSpreadRule } from "./rules/anti-slop/no-conditional-empty-object-spread.ts";
@@ -56,13 +58,24 @@ export interface RuleDefinition {
   readonly severity: RuleSeverity;
 }
 
-const defineRuleRegistry = <
-  const Registry extends Record<string, RuleDefinition>,
->(
+const defineRuleRegistry = <const Registry extends Record<string, RuleDefinition>>(
   registry: Registry,
 ): Readonly<Registry> => Object.freeze(registry);
 
 export const ruleDefinitions = defineRuleRegistry({
+  //
+  // Architecture
+  //
+  "no-node-runtime-import": {
+    rule: noNodeRuntimeImportRule,
+    profile: "architecture",
+    severity: "error",
+  },
+  "no-server-import": {
+    rule: noServerImportRule,
+    profile: "architecture",
+    severity: "error",
+  },
   //
   // Core
   //

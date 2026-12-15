@@ -373,7 +373,7 @@ When `spa` is `true`, non-asset route misses fall back to `index.html` for clien
   never buffers a base64 copy; the request body is capped at `UPLOAD_MAX_BYTES`
   (default 10 MB) at the HTTP layer so oversized uploads are rejected before
   they are buffered. The SDK's `client.upload({ path,
-  contentBase64 })` decodes the base64 locally and sends raw bytes.
+contentBase64 })` decodes the base64 locally and sends raw bytes.
 - Uploaded assets are stored on the local filesystem under the configured storage root (`STORAGE_ROOT`, default `./data`).
 - Per-site SQLite connections are reference-counted and closed after
   `SITE_DB_IDLE_TTL_MS` (default 5 minutes) idle.

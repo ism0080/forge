@@ -184,7 +184,9 @@ describe("JobsService", () => {
         expect(updated.schedule).toBe("0 4 * * *");
         expect(updated.version).toBe(created.version + 1);
 
-        const staleDelete = yield* Effect.result(jobs.deleteJob(siteId, created.id, created.version));
+        const staleDelete = yield* Effect.result(
+          jobs.deleteJob(siteId, created.id, created.version),
+        );
         expect(Result.isFailure(staleDelete)).toBe(true);
 
         yield* jobs.deleteJob(siteId, created.id, updated.version);

@@ -50,8 +50,7 @@ const discoverPackages = () => {
   });
 };
 
-const publishablePackages = () =>
-  discoverPackages().filter((entry) => entry.json.private !== true);
+const publishablePackages = () => discoverPackages().filter((entry) => entry.json.private !== true);
 
 const alignedVersion = () => {
   const packages = publishablePackages();

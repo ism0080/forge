@@ -5,6 +5,8 @@
     { "path": "./packages/core" },
     { "path": "./packages/templates" },
     { "path": "./packages/sdk" },
+    { "path": "./packages/mcp" },
+    { "path": "./packages/cloud" },
     { "path": "./packages/server" },
     { "path": "./packages/cli" },
     { "path": "./packages/tools/oxlint" }

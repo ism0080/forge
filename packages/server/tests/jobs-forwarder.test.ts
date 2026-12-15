@@ -1,6 +1,6 @@
 import { describe, expect, it } from "@effect/vitest";
 import { Effect, Layer, Schema } from "effect";
-import { HttpClient, HttpClientResponse } from "effect/unstable/http";
+import { HttpClient, HttpClientResponse } from "effect/http";
 import { JobDefinitionSchema } from "@ism0080/forge-core";
 import { WebhookConfigService } from "../src/config/webhook.js";
 import { JobForwarderService, JobForwarderWebhookLayer } from "../src/services/jobs/forwarder.js";
@@ -31,9 +31,7 @@ const forwardWith = (status: number, body: string) =>
             Layer.succeed(
               HttpClient.HttpClient,
               HttpClient.make((request) =>
-                Effect.succeed(
-                  HttpClientResponse.fromWeb(request, new Response(body, { status })),
-                ),
+                Effect.succeed(HttpClientResponse.fromWeb(request, new Response(body, { status }))),
               ),
             ),
           ),

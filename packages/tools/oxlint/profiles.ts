@@ -13,6 +13,7 @@ export const profile = (
   );
 
 export const profiles = Object.freeze({
+  architecture: profile("architecture"),
   core: profile("core"),
   effect: profile("effect"),
   react: profile("react"),

@@ -1,6 +1,6 @@
 import type { JobDefinition } from "@ism0080/forge-core";
 import { Context, Effect, Layer, Option, Redacted, Schedule } from "effect";
-import { HttpClient, HttpClientRequest } from "effect/unstable/http";
+import { HttpClient, HttpClientRequest } from "effect/http";
 import { WebhookConfigService } from "../../config/webhook.js";
 
 export interface JobRunOutcome {
@@ -12,10 +12,9 @@ export interface JobForwarderApi {
   readonly forward: (job: JobDefinition) => Effect.Effect<JobRunOutcome>;
 }
 
-export class JobForwarderService extends Context.Service<
-  JobForwarderService,
-  JobForwarderApi
->()("forge/JobForwarderService") {}
+export class JobForwarderService extends Context.Service<JobForwarderService, JobForwarderApi>()(
+  "forge/JobForwarderService",
+) {}
 
 export const JobForwarderWebhookLayer = Layer.effect(
   JobForwarderService,
@@ -40,9 +39,7 @@ export const JobForwarderWebhookLayer = Layer.effect(
           payload: job.payload ?? null,
         };
 
-        const retryPolicy = Schedule.exponential("100 millis").pipe(
-          Schedule.upTo({ times: 3 }),
-        );
+        const retryPolicy = Schedule.exponential("100 millis").pipe(Schedule.upTo({ times: 3 }));
 
         const program = HttpClientRequest.post(apiUrl).pipe(
           HttpClientRequest.bodyJsonUnsafe(requestBody),

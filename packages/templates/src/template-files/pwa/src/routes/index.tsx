@@ -71,17 +71,14 @@ function Home() {
           {isLoading && <p className="text-sm text-muted-foreground">Loading...</p>}
           {error && (
             <p className="text-sm text-destructive">
-              Could not reach the Forge database. Run `forge db push` or `forge deploy` to apply
-              the notes migration.
+              Could not reach the Forge database. Run `forge db push` or `forge deploy` to apply the
+              notes migration.
             </p>
           )}
 
           <ul className="space-y-2">
             {data?.rows.map((note) => (
-              <li
-                key={note.id}
-                className="flex items-center justify-between rounded-lg border p-3"
-              >
+              <li key={note.id} className="flex items-center justify-between rounded-lg border p-3">
                 <span className="text-sm">{note.body}</span>
                 <Button
                   variant="destructive"

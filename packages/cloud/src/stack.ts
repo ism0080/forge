@@ -1,0 +1,86 @@
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import * as Alchemy from "alchemy";
+import * as Cloudflare from "@alchemy.run/cloudflare";
+import * as Effect from "effect/Effect";
+
+export interface ForgeCloudConfig {
+  readonly stack?: string;
+  readonly stage?: string;
+  readonly workerName?: string;
+  readonly bucketName?: string;
+  readonly databaseName?: string;
+  readonly migrations?: string;
+  readonly assetsDirectory?: string;
+  readonly forceDestroy?: boolean;
+}
+
+const DEFAULT_STACK_NAME = "Forge";
+const DEFAULT_WORKER_NAME = "forge-server";
+const DEFAULT_BUCKET_NAME = "forge-sites";
+const DEFAULT_DATABASE_NAME = "forge-db";
+
+const moduleExtension = (moduleUrl: string): string =>
+  new URL(moduleUrl).pathname.endsWith(".ts") ? ".ts" : ".js";
+
+const relativeToCwd = (url: URL): string => {
+  const relative = path.relative(process.cwd(), fileURLToPath(url.href)).replaceAll("\\", "/");
+  return relative.startsWith(".") ? relative : `./${relative}`;
+};
+
+const defaultWorkerMain = (): string =>
+  relativeToCwd(new URL(`./worker.${moduleExtension(import.meta.url)}`, import.meta.url));
+
+const defaultMigrations = (): string => relativeToCwd(new URL("../migrations", import.meta.url));
+
+const resolveConfig = (config: ForgeCloudConfig) => {
+  const stackName = config.stack ?? DEFAULT_STACK_NAME;
+  const bucketName = config.bucketName ?? DEFAULT_BUCKET_NAME;
+  const databaseName = config.databaseName ?? DEFAULT_DATABASE_NAME;
+  const workerName = config.workerName ?? DEFAULT_WORKER_NAME;
+  const migrations = config.migrations ?? defaultMigrations();
+  const forceDestroy = config.forceDestroy ?? false;
+  const workerMain = defaultWorkerMain();
+  return { stackName, bucketName, databaseName, workerName, migrations, forceDestroy, workerMain };
+};
+
+export const ForgeStack = (config: ForgeCloudConfig = {}) => {
+  const resolved = resolveConfig(config);
+
+  return Alchemy.Stack(
+    resolved.stackName,
+    {
+      providers: Cloudflare.providers(),
+      state: Cloudflare.state(),
+    },
+    Effect.gen(function* () {
+      const bucket = yield* Cloudflare.R2.Bucket("forge-sites", {
+        name: resolved.bucketName,
+        forceDestroy: resolved.forceDestroy,
+      });
+
+      const database = yield* Cloudflare.D1.Database("forge-db", {
+        name: resolved.databaseName,
+        migrations: resolved.migrations,
+      });
+
+      const worker = yield* Cloudflare.Worker("forge-server", {
+        name: resolved.workerName,
+        main: resolved.workerMain,
+        env: {
+          ASSETS: bucket,
+          DB: database,
+        },
+        crons: ["* * * * *"],
+      });
+
+      return {
+        bucket,
+        database,
+        worker,
+      };
+    }),
+  );
+};
+
+export default ForgeStack();

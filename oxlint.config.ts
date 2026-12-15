@@ -26,8 +26,25 @@ export default defineConfig({
       },
     },
     {
-      files: ["packages/core/**/*.ts", "packages/server/**/*.ts", "packages/cli/**/*.ts", "packages/sdk/**/*.ts"],
+      files: [
+        "packages/core/**/*.ts",
+        "packages/server/**/*.ts",
+        "packages/cli/**/*.ts",
+        "packages/sdk/**/*.ts",
+        "packages/mcp/**/*.ts",
+        "packages/cloud/**/*.ts",
+      ],
       rules: profiles.effect,
+    },
+    {
+      files: ["packages/core/**/*.ts", "packages/sdk/**/*.ts"],
+      rules: profiles.architecture,
+    },
+    {
+      files: ["packages/mcp/**/*.ts", "packages/cloud/**/*.ts"],
+      rules: {
+        "forge/no-server-import": profiles.architecture["forge/no-server-import"] ?? "error",
+      },
     },
   ],
   env: {

@@ -37,9 +37,9 @@ describe("Oxlint rule registry", () => {
 
   it("derives catalog descriptions and configurability from rule metadata", () => {
     expect(oxlintRuleMetadata.every(({ description }) => description.length > 0)).toBe(true);
-    expect(
-      oxlintRuleMetadata.find(({ name }) => name === "no-runtime-typeof")?.configurable,
-    ).toBe(true);
+    expect(oxlintRuleMetadata.find(({ name }) => name === "no-runtime-typeof")?.configurable).toBe(
+      true,
+    );
     expect(oxlintRuleMetadata.find(({ name }) => name === "no-direct-fetch")?.configurable).toBe(
       false,
     );

@@ -1,6 +1,6 @@
 import { Effect } from "effect";
 import type { Mutable } from "effect/Types";
-import { HttpApiBuilder } from "effect/unstable/httpapi";
+import { HttpApiBuilder } from "effect/http-api";
 import { Api } from "@ism0080/forge-core/api";
 import { SchemaRowNotFoundError } from "@ism0080/forge-core";
 import type { SchemaListQuery } from "@ism0080/forge-core";

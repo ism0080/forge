@@ -1,4 +1,4 @@
-import { HttpApi, OpenApi } from "effect/unstable/httpapi";
+import { HttpApi, OpenApi } from "effect/http-api";
 import { DbGroup } from "./groups/db.js";
 import { HealthGroup } from "./groups/health.js";
 import { JobsGroup } from "./groups/jobs.js";

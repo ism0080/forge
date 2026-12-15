@@ -1,0 +1,12 @@
+{
+  "jsPlugins": [
+    {
+      "name": "forge",
+      "specifier": "../../../index.ts"
+    }
+  ],
+  "rules": {
+    "forge/no-node-runtime-import": "error",
+    "forge/no-server-import": "error"
+  }
+}

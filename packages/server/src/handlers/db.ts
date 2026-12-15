@@ -1,10 +1,10 @@
 import type { DbDeleteInput, DbListQuery, DbUpdateInput } from "@ism0080/forge-core";
 import { DbChangeEventSchema, SchemaRowChangeEventSchema } from "@ism0080/forge-core";
 import { Effect, Schema, Stream } from "effect";
-import * as Socket from "effect/unstable/socket/Socket";
+import * as Socket from "effect/socket/Socket";
 import type { Mutable } from "effect/Types";
-import { HttpServerResponse } from "effect/unstable/http";
-import { HttpApiBuilder } from "effect/unstable/httpapi";
+import { HttpServerResponse } from "effect/http";
+import { HttpApiBuilder } from "effect/http-api";
 import { Api } from "@ism0080/forge-core/api";
 import { DbEventsService } from "../services/db/events.js";
 import type { DbEventFilter } from "../services/db/events.js";

@@ -1,5 +1,5 @@
 import { Effect, Option } from "effect";
-import { HttpApiBuilder } from "effect/unstable/httpapi";
+import { HttpApiBuilder } from "effect/http-api";
 import { Api } from "@ism0080/forge-core/api";
 import { UploadTooLargeError } from "@ism0080/forge-core";
 import { AppConfigService } from "../config/server.js";

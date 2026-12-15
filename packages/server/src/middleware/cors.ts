@@ -1,4 +1,4 @@
-import { HttpMiddleware, HttpRouter } from "effect/unstable/http";
+import { HttpMiddleware, HttpRouter } from "effect/http";
 
 export const CorsMiddleware = HttpRouter.middleware(
   HttpMiddleware.cors({

@@ -23,8 +23,11 @@ const _isCallExpressionNode = (node: unknown): node is CallExpressionNode =>
 const _isIdentifierNode = (node: unknown): node is IdentifierNode =>
   typeof node === "object" && node !== null && "type" in node && node.type === "Identifier";
 
-const _importedName = ({ specifier }: { specifier: ImportDeclarationNode["specifiers"][number] }) =>
-  specifier.type === "ImportSpecifier" ? _nodeName({ node: specifier.imported }) : undefined;
+const _importedName = ({
+  specifier,
+}: {
+  specifier: ImportDeclarationNode["specifiers"][number];
+}) => (specifier.type === "ImportSpecifier" ? _nodeName({ node: specifier.imported }) : undefined);
 
 const _isStaticClassField = ({ node }: { node: CallExpressionNode }) => {
   let current: unknown = node.parent;

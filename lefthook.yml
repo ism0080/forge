@@ -1,0 +1,13 @@
+pre-commit:
+  parallel: true
+  commands:
+    lint:
+      run: pnpm lint
+    typecheck:
+      run: pnpm typecheck
+    format-check:
+      run: pnpm exec oxfmt --check
+    effect-canary:
+      run: pnpm effect:canary
+    vcs-policy:
+      run: node scripts/vcs-command-policy.js

@@ -5,8 +5,8 @@ import { randomUUID } from "node:crypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
-import * as ChildProcess from "effect/unstable/process/ChildProcess";
-import { ChildProcessSpawner } from "effect/unstable/process/ChildProcessSpawner";
+import * as ChildProcess from "effect/process/ChildProcess";
+import { ChildProcessSpawner } from "effect/process/ChildProcessSpawner";
 import {
   CliError,
   DEFAULT_CONFIG,
@@ -21,9 +21,11 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import type { Mutable } from "effect/Types";
 import * as Config from "effect/Config";
-import * as Command from "effect/unstable/cli/Command";
-import * as Argument from "effect/unstable/cli/Argument";
-import * as Flag from "effect/unstable/cli/Flag";
+import * as Command from "effect/cli/Command";
+import * as Argument from "effect/cli/Argument";
+import * as Flag from "effect/cli/Flag";
+import { cloudCommand } from "./commands/cloud.js";
+import { mcpCommand } from "./commands/mcp.js";
 
 const cwd = process.cwd();
 const configPath = `${cwd}/forge.json`;
@@ -381,7 +383,7 @@ const jobs = Command.make("jobs").pipe(
 
 const cli = Command.make("forge").pipe(
   Command.withDescription("Forge CLI"),
-  Command.withSubcommands([init, deploy, db, jobs, plugins, dev]),
+  Command.withSubcommands([init, deploy, db, jobs, plugins, dev, cloudCommand, mcpCommand]),
 );
 
 Command.run(cli, { version: CLI_VERSION }).pipe(

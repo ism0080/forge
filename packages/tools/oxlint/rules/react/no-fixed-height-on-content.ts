@@ -4,13 +4,8 @@ interface Options {
   readonly ignoredPathMarkers?: ReadonlyArray<string>;
 }
 type VisitorObject = ReturnType<NonNullable<Rule["create"]>>;
-type JSXOpeningElementNode = Parameters<
-  NonNullable<VisitorObject["JSXOpeningElement"]>
->[0];
-type JSXElementNode = Extract<
-  JSXOpeningElementNode["parent"],
-  { type: "JSXElement" }
->;
+type JSXOpeningElementNode = Parameters<NonNullable<VisitorObject["JSXOpeningElement"]>>[0];
+type JSXElementNode = Extract<JSXOpeningElementNode["parent"], { type: "JSXElement" }>;
 type JSXChildNode = JSXElementNode["children"][number];
 
 const contentIntrinsicElements = new Set([
@@ -44,14 +39,7 @@ const directContentElements = new Set([
 
 const fixedHeightControlElements = new Set(["input", "select", "textarea"]);
 
-const visualIntrinsicElements = new Set([
-  "canvas",
-  "iframe",
-  "img",
-  "picture",
-  "svg",
-  "video",
-]);
+const visualIntrinsicElements = new Set(["canvas", "iframe", "img", "picture", "svg", "video"]);
 
 const mediaIntrinsicElements = new Set(["canvas", "img", "picture", "video"]);
 
@@ -87,37 +75,25 @@ const fixedHeightControlComponentName =
 
 const fixedHeightControlComponentNames = new Set(["Group"]);
 
-const visualComponentName =
-  /(?:Avatar|Icon|Illustration|Image|Logo|Spinner|Svg)$/;
+const visualComponentName = /(?:Avatar|Icon|Illustration|Image|Logo|Spinner|Svg)$/;
 
 const mediaComponentName = /(?:Avatar|Illustration|Image)$/;
 
 const _elementName = ({ node }: { node: JSXOpeningElementNode }) =>
   node.name.type === "JSXIdentifier" ? node.name.name : undefined;
 
-const _hasAttribute = ({
-  name,
-  node,
-}: {
-  name: string;
-  node: JSXOpeningElementNode;
-}) =>
+const _hasAttribute = ({ name, node }: { name: string; node: JSXOpeningElementNode }) =>
   node.attributes.some(
     (attribute) =>
       attribute.type === "JSXAttribute" &&
       attribute.name.type === "JSXIdentifier" &&
-      attribute.name.name === name
+      attribute.name.name === name,
   );
 
 const _isVisibleExpression = ({ node }: { node: JSXChildNode }) =>
-  node.type === "JSXExpressionContainer" &&
-  node.expression.type !== "JSXEmptyExpression";
+  node.type === "JSXExpressionContainer" && node.expression.type !== "JSXEmptyExpression";
 
-const _hasTextualContent = ({
-  children,
-}: {
-  children: JSXElementNode["children"];
-}): boolean =>
+const _hasTextualContent = ({ children }: { children: JSXElementNode["children"] }): boolean =>
   children.some((child) => {
     if (child.type === "JSXText") {
       return child.value.trim().length > 0;
@@ -147,14 +123,8 @@ const _hasTextualContent = ({
     return _hasTextualContent({ children: child.children });
   });
 
-const _hasDirectTextualContent = ({
-  children,
-}: {
-  children: JSXElementNode["children"];
-}) =>
-  children.some(
-    (child) => child.type === "JSXText" && child.value.trim().length > 0
-  );
+const _hasDirectTextualContent = ({ children }: { children: JSXElementNode["children"] }) =>
+  children.some((child) => child.type === "JSXText" && child.value.trim().length > 0);
 
 const _hasConfidentTextualContent = ({
   children,
@@ -186,11 +156,7 @@ const _hasConfidentTextualContent = ({
     return _hasConfidentTextualContent({ children: child.children });
   });
 
-const _hasMediaContent = ({
-  children,
-}: {
-  children: JSXElementNode["children"];
-}): boolean =>
+const _hasMediaContent = ({ children }: { children: JSXElementNode["children"] }): boolean =>
   children.some((child) => {
     if (child.type === "JSXFragment") {
       return _hasMediaContent({ children: child.children });
@@ -202,18 +168,14 @@ const _hasMediaContent = ({
 
     const name = _elementName({ node: child.openingElement });
 
-    if (
-      name !== undefined &&
-      (mediaIntrinsicElements.has(name) || mediaComponentName.test(name))
-    ) {
+    if (name !== undefined && (mediaIntrinsicElements.has(name) || mediaComponentName.test(name))) {
       return true;
     }
 
     return _hasMediaContent({ children: child.children });
   });
 
-const _utilityName = ({ token }: { token: string }) =>
-  token.split(":").at(-1)?.replace(/^!/, "");
+const _utilityName = ({ token }: { token: string }) => token.split(":").at(-1)?.replace(/^!/, "");
 
 const _fixedHeightUtilities = ({
   allowedHeightUtilities,
@@ -294,8 +256,7 @@ const rule = defineRule({
           _hasAttribute({ name: "aria-hidden", node }) ||
           visualIntrinsicElements.has(name) ||
           visualComponentName.test(name) ||
-          ((name === "a" || name === "Link") &&
-            _hasMediaContent({ children: element.children }))
+          ((name === "a" || name === "Link") && _hasMediaContent({ children: element.children }))
         ) {
           return;
         }
@@ -307,8 +268,7 @@ const rule = defineRule({
           fixedHeightControlComponentNames.has(name) ||
           (directContentElements.has(name) &&
             _hasDirectTextualContent({ children: element.children })) ||
-          (contentComponentName.test(name) &&
-            _hasTextualContent({ children: element.children }));
+          (contentComponentName.test(name) && _hasTextualContent({ children: element.children }));
 
         if (!isContentBearing) {
           return;

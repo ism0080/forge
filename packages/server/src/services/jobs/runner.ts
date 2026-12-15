@@ -16,11 +16,13 @@ export const JobRunnerLayer = Layer.effectDiscard(
 
     const runOnce = Effect.gen(function* () {
       const now = yield* clock.currentTimeMs;
-      const processed = yield* jobs.runDue(now).pipe(
-        Effect.catchCause((cause) =>
-          Effect.logError("job runner failed", cause).pipe(Effect.as(0)),
-        ),
-      );
+      const processed = yield* jobs
+        .runDue(now)
+        .pipe(
+          Effect.catchCause((cause) =>
+            Effect.logError("job runner failed", cause).pipe(Effect.as(0)),
+          ),
+        );
       if (processed > 0) {
         yield* Effect.log(`job runner processed ${processed} job(s)`);
       }

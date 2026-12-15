@@ -20,8 +20,8 @@ import {
 } from "@ism0080/forge-core";
 import { Effect, Option, Predicate, Schema } from "effect";
 import type { Mutable } from "effect/Types";
-import { FetchHttpClient } from "effect/unstable/http";
-import { HttpApiClient } from "effect/unstable/httpapi";
+import { FetchHttpClient } from "effect/http";
+import { HttpApiClient } from "effect/http-api";
 import { Api } from "@ism0080/forge-core/api";
 import { getTableColumns, getTableName } from "drizzle-orm";
 import type { AnySQLiteTable } from "drizzle-orm/sqlite-core";

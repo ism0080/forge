@@ -121,10 +121,10 @@ const job = await client.jobs.create({
 });
 // job.nextRunAt is an ISO timestamp; version starts at 1
 
-await client.jobs.list();                 // all jobs for the site
-await client.jobs.get(job.id);            // by id
+await client.jobs.list(); // all jobs for the site
+await client.jobs.get(job.id); // by id
 await client.jobs.update(job.id, { enabled: false, expectedVersion: job.version });
-await client.jobs.run(job.id);            // run immediately
+await client.jobs.run(job.id); // run immediately
 await client.jobs.delete(job.id, job.version + 1);
 ```
 

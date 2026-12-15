@@ -3,7 +3,7 @@ import {
   WebhookSendInputSchema,
   WebhookSendSuccessResponseSchema,
 } from "../index.js";
-import { HttpApiEndpoint, HttpApiGroup, HttpApiSchema } from "effect/unstable/httpapi";
+import { HttpApiEndpoint, HttpApiGroup, HttpApiSchema } from "effect/http-api";
 
 export const WebhookGatewayGroup = HttpApiGroup.make("server.webhook.gateway").add(
   HttpApiEndpoint.post("webhook.forward", "/api/webhook", {

@@ -1,0 +1,30 @@
+{
+  "name": "@ism0080/forge-mcp",
+  "version": "0.3.6",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -b",
+    "typecheck": "tsc -b --pretty false",
+    "publish:local": "pnpm build && pnpm publish --registry http://localhost:4873 --no-git-checks --tag local"
+  },
+  "dependencies": {
+    "@ism0080/forge-core": "workspace:*",
+    "@ism0080/forge-sdk": "workspace:*",
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "effect": "4.2.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.5.1"
+  },
+  "engines": {
+    "node": ">=26"
+  }
+}

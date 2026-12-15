@@ -16,6 +16,17 @@ export const Port = Schema.NumberFromString.pipe(
 );
 export type Port = Schema.Schema.Type<typeof Port>;
 
+export const ForgeCloudConfigSchema = Schema.Struct({
+  stack: Schema.optional(Schema.String),
+  stage: Schema.optional(Schema.String),
+  workerName: Schema.optional(Schema.String),
+  bucketName: Schema.optional(Schema.String),
+  databaseName: Schema.optional(Schema.String),
+  migrations: Schema.optional(Schema.String),
+  assetsDirectory: Schema.optional(Schema.String),
+});
+export type ForgeCloudConfig = Schema.Schema.Type<typeof ForgeCloudConfigSchema>;
+
 export const ForgeConfigSchema = Schema.Struct({
   siteId: SiteId,
   entry: Schema.String,
@@ -26,6 +37,7 @@ export const ForgeConfigSchema = Schema.Struct({
       migrations: Schema.String,
     }),
   ),
+  cloud: Schema.optional(ForgeCloudConfigSchema),
 });
 export type ForgeConfig = Schema.Schema.Type<typeof ForgeConfigSchema>;
 export const ForgeConfigFromJson = Schema.fromJsonString(ForgeConfigSchema);
@@ -329,13 +341,10 @@ export class StorageNotFoundError extends Schema.TaggedError<StorageNotFoundErro
   },
 ) {}
 
-export class DbOperationError extends Schema.TaggedError<DbOperationError>()(
-  "DbOperationError",
-  {
-    operation: Schema.String,
-    cause: Schema.Defect(),
-  },
-) {}
+export class DbOperationError extends Schema.TaggedError<DbOperationError>()("DbOperationError", {
+  operation: Schema.String,
+  cause: Schema.Defect(),
+}) {}
 
 export class InternalError extends Schema.TaggedError<InternalError>()(
   "InternalError",

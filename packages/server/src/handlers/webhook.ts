@@ -1,8 +1,8 @@
 import { Option } from "effect";
-import { HttpApiBuilder } from "effect/unstable/httpapi";
+import { HttpApiBuilder } from "effect/http-api";
 import { Api } from "@ism0080/forge-core/api";
 import { Effect, Redacted, Schedule, Schema } from "effect";
-import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/unstable/http";
+import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
 import { WebhookConfigService } from "../config/webhook.js";
 
 export const WebhookGatewayHandler = HttpApiBuilder.group(
@@ -34,9 +34,7 @@ export const WebhookGatewayHandler = HttpApiBuilder.group(
             });
           }
 
-          const retryPolicy = Schedule.exponential("100 millis").pipe(
-            Schedule.upTo({ times: 3 }),
-          );
+          const retryPolicy = Schedule.exponential("100 millis").pipe(Schedule.upTo({ times: 3 }));
 
           const program = HttpClientRequest.post(apiUrl).pipe(
             HttpClientRequest.bodyJsonUnsafe(requestBody),

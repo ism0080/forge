@@ -13,10 +13,7 @@ export type Definition = {
 export type ReferenceNames = ({ node }: { node: Node }) => Array<string>;
 
 export const isNode = (value: unknown): value is Node =>
-  typeof value === "object" &&
-  value !== null &&
-  "type" in value &&
-  typeof value.type === "string";
+  typeof value === "object" && value !== null && "type" in value && typeof value.type === "string";
 
 export const isReportNode = (value: unknown): value is ReportNode =>
   isNode(value) &&
@@ -59,25 +56,18 @@ export const propertyName = ({ node }: { node: Node }) => {
   return undefined;
 };
 
-export const propertyValue = ({ node }: { node: Node }) =>
-  nodeField({ field: "value", node });
+export const propertyValue = ({ node }: { node: Node }) => nodeField({ field: "value", node });
 
 export const stringLiteralValue = ({ node }: { node: Node }) =>
   typeof node.value === "string" ? node.value : undefined;
 
-export const objectProperty = ({
-  name,
-  node,
-}: {
-  name: string;
-  node: Node;
-}) => {
+export const objectProperty = ({ name, node }: { name: string; node: Node }) => {
   if (node.type !== "ObjectExpression") {
     return undefined;
   }
 
   return nodeList({ value: node.properties }).find(
-    (property) => propertyName({ node: property }) === name
+    (property) => propertyName({ node: property }) === name,
   );
 };
 
@@ -99,9 +89,7 @@ export const collectSetupDefinitions = ({
     node: setupOptions,
   });
   const definitionsObject =
-    definitionsProperty === undefined
-      ? undefined
-      : propertyValue({ node: definitionsProperty });
+    definitionsProperty === undefined ? undefined : propertyValue({ node: definitionsProperty });
 
   if (definitionsObject?.type !== "ObjectExpression") {
     return [];
@@ -111,10 +99,8 @@ export const collectSetupDefinitions = ({
     (property): Array<Definition> => {
       const name = propertyName({ node: property });
 
-      return name !== undefined && isReportNode(property)
-        ? [{ name, node: property }]
-        : [];
-    }
+      return name !== undefined && isReportNode(property) ? [{ name, node: property }] : [];
+    },
   );
 };
 
@@ -126,14 +112,9 @@ export const typedReferenceName = ({ node }: { node: Node }) => {
   }
 
   const typeProperty = objectProperty({ name: "type", node });
-  const typeValue =
-    typeProperty === undefined
-      ? undefined
-      : propertyValue({ node: typeProperty });
+  const typeValue = typeProperty === undefined ? undefined : propertyValue({ node: typeProperty });
 
-  return typeValue === undefined
-    ? undefined
-    : stringLiteralValue({ node: typeValue });
+  return typeValue === undefined ? undefined : stringLiteralValue({ node: typeValue });
 };
 
 export const countMachineReferences = ({
@@ -194,9 +175,7 @@ export const setupCallFromCreateMachineCall = ({ node }: { node: Node }) => {
   const callee = nodeField({ field: "callee", node });
   const setupCall = nodeField({ field: "object", node: callee ?? node });
   const setupCallee =
-    setupCall === undefined
-      ? undefined
-      : nodeField({ field: "callee", node: setupCall });
+    setupCall === undefined ? undefined : nodeField({ field: "callee", node: setupCall });
 
   if (
     callee?.type !== "MemberExpression" ||

@@ -1,0 +1,40 @@
+{
+  "name": "@ism0080/forge-cloud",
+  "version": "0.3.6",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./stack": {
+      "types": "./dist/stack.d.ts",
+      "import": "./dist/stack.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -b",
+    "typecheck": "tsc -b --pretty false",
+    "plan": "alchemy plan --config ./alchemy.run.ts",
+    "deploy": "alchemy deploy --config ./alchemy.run.ts",
+    "destroy": "alchemy destroy --config ./alchemy.run.ts",
+    "dev": "alchemy dev --config ./alchemy.run.ts",
+    "publish:local": "pnpm build && pnpm publish --registry http://localhost:4873 --no-git-checks --tag local"
+  },
+  "dependencies": {
+    "@alchemy.run/cloudflare": "2.0.0-beta.88",
+    "@effect/platform-node": "4.2.1",
+    "alchemy": "2.0.0-beta.88",
+    "effect": "4.2.1"
+  },
+  "devDependencies": {
+    "@alchemy.run/test": "2.0.0-beta.88",
+    "@cloudflare/workers-types": "^5.20261214.1",
+    "@types/node": "^26.5.1"
+  },
+  "engines": {
+    "node": ">=26"
+  }
+}

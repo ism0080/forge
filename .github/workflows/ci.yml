@@ -35,6 +35,9 @@ jobs:
       - name: Typecheck
         run: pnpm typecheck
 
+      - name: Effect diagnostics canary
+        run: pnpm effect:canary
+
       - name: Environment schema
         run: pnpm env:check
 

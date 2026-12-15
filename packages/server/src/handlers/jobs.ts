@@ -1,6 +1,6 @@
 import { Effect } from "effect";
 import type { Mutable } from "effect/Types";
-import { HttpApiBuilder } from "effect/unstable/httpapi";
+import { HttpApiBuilder } from "effect/http-api";
 import { Api } from "@ism0080/forge-core/api";
 import { JobsService } from "../services/jobs/service.js";
 import type { JobCreateInput, JobUpdateInput } from "../services/jobs/service.js";
@@ -35,12 +35,10 @@ export const JobsHandler = HttpApiBuilder.group(Api, "server.jobs", (handlers) =
         };
         if (payload.payload !== undefined) input.payload = payload.payload;
         if (payload.enabled !== undefined) input.enabled = payload.enabled;
-        return yield* jobs
-          .createJob(payload.siteId, input)
-          .pipe(
-            Effect.catchTag("DbOperationError", toInternalError("jobs")),
-            Effect.map((job) => ({ job })),
-          );
+        return yield* jobs.createJob(payload.siteId, input).pipe(
+          Effect.catchTag("DbOperationError", toInternalError("jobs")),
+          Effect.map((job) => ({ job })),
+        );
       }),
     )
     .handle("jobs.update", ({ params, payload }) =>
@@ -54,12 +52,10 @@ export const JobsHandler = HttpApiBuilder.group(Api, "server.jobs", (handlers) =
         if (payload.expectedVersion !== undefined) {
           input.expectedVersion = payload.expectedVersion;
         }
-        return yield* jobs
-          .updateJob(payload.siteId, params.id, input)
-          .pipe(
-            Effect.catchTag("DbOperationError", toInternalError("jobs")),
-            Effect.map((job) => ({ job })),
-          );
+        return yield* jobs.updateJob(payload.siteId, params.id, input).pipe(
+          Effect.catchTag("DbOperationError", toInternalError("jobs")),
+          Effect.map((job) => ({ job })),
+        );
       }),
     )
     .handle("jobs.delete", ({ params, query }) =>

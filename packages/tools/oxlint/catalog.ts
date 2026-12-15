@@ -11,6 +11,7 @@ export interface OxlintRuleMetadata {
 }
 
 const profileApplicability: Readonly<Record<RuleProfile, string>> = {
+  architecture: "Architecture",
   core: "TypeScript",
   effect: "Effect",
   react: "React",
@@ -33,6 +34,9 @@ export const oxlintRuleMetadata: ReadonlyArray<OxlintRuleMetadata> = Object.entr
 });
 
 export const rulesByProfile: Readonly<Record<RuleProfile, ReadonlyArray<string>>> = {
+  architecture: oxlintRuleMetadata
+    .filter(({ profile }) => profile === "architecture")
+    .map(({ name }) => name),
   core: oxlintRuleMetadata.filter(({ profile }) => profile === "core").map(({ name }) => name),
   effect: oxlintRuleMetadata.filter(({ profile }) => profile === "effect").map(({ name }) => name),
   react: oxlintRuleMetadata.filter(({ profile }) => profile === "react").map(({ name }) => name),

@@ -1,6 +1,6 @@
 import { Cache, Effect, Schema } from "effect";
-import { HttpServerResponse } from "effect/unstable/http";
-import { HttpApiBuilder } from "effect/unstable/httpapi";
+import { HttpServerResponse } from "effect/http";
+import { HttpApiBuilder } from "effect/http-api";
 import { Api } from "@ism0080/forge-core/api";
 import { InternalError, SiteNotFoundError } from "@ism0080/forge-core";
 import { AppConfigService } from "../config/server.js";

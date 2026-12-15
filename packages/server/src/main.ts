@@ -4,19 +4,23 @@ import { NodeHttpServer, NodeRuntime } from "@effect/platform-node";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { Config, Effect, Layer } from "effect";
 import * as ByteSize from "effect/ByteSize";
-import { FetchHttpClient, HttpIncomingMessage, HttpRouter } from "effect/unstable/http";
+import { HttpIncomingMessage, HttpRouter } from "effect/http";
 import { routes } from "./routes.js";
 import { AppConfigLayer, DEFAULT_UPLOAD_MAX_BYTES, serverConfig } from "./config/server.js";
-import { WebhookConfigLayer } from "./config/webhook.js";
-import { DbEventsConsoleTapLayer, DbEventsInMemoryLayer } from "./services/db/events.js";
-import { DbClockLayer } from "./services/db/shared.js";
 import { SqliteDatabaseLayer } from "./services/db/sqlite.js";
 import { SiteConnectionsLayer } from "./services/db/sqlite-connection.js";
 import { SchemaServiceLayer } from "./services/db/schema-service.js";
-import { JobForwarderWebhookLayer } from "./services/jobs/forwarder.js";
-import { JobsServiceLayer } from "./services/jobs/service.js";
-import { JobRunnerLayer } from "./services/jobs/runner.js";
-import { LocalFileStorageLayer } from "./services/storage/local-file.js";
+import {
+  cartridgeFromLayer,
+  dbEventsCartridge,
+  dbEventsConsoleTapCartridge,
+  jobRunnerCartridge,
+  optionalCartridge,
+  parseDisabledCartridges,
+  scheduledJobsCartridge,
+  storageCartridge,
+  webhookGatewayCartridge,
+} from "./cartridges/index.js";
 import { CorsMiddleware } from "./middleware/cors.js";
 
 const ServerLive = NodeHttpServer.layerConfig(() => createServer(), serverConfig);
@@ -29,35 +33,71 @@ const RequestBodyLimitLive = Layer.effect(
   ),
 );
 
-const InfrastructureLive = Layer.mergeAll(
-  SiteConnectionsLayer,
-  DbEventsInMemoryLayer,
-  NodeServices.layer,
+const NodeServicesCartridge = cartridgeFromLayer("node-services", NodeServices.layer);
+const SiteConnectionsCartridge = cartridgeFromLayer("site-connections", SiteConnectionsLayer);
+const AppConfigCartridge = cartridgeFromLayer("app-config", AppConfigLayer);
+const RequestBodyLimitCartridge = cartridgeFromLayer("request-body-limit", RequestBodyLimitLive);
+const DatabaseCartridge = cartridgeFromLayer("database", SqliteDatabaseLayer);
+const SchemaCartridge = cartridgeFromLayer("schema", SchemaServiceLayer);
+
+const InfrastructureLayer = Layer.mergeAll(
+  SiteConnectionsCartridge.layer,
+  dbEventsCartridge.layer,
+  NodeServicesCartridge.layer,
 );
 
-const WebhookForwardingLive = JobForwarderWebhookLayer.pipe(
-  Layer.provide(Layer.mergeAll(WebhookConfigLayer, FetchHttpClient.layer, InfrastructureLive)),
+const StorageLive = storageCartridge.layer.pipe(Layer.provide(NodeServicesCartridge.layer));
+const DatabaseLive = DatabaseCartridge.layer.pipe(Layer.provide(InfrastructureLayer));
+const SchemaLive = SchemaCartridge.layer.pipe(Layer.provide(InfrastructureLayer));
+
+const JobsLive = scheduledJobsCartridge.layer.pipe(
+  Layer.provide(Layer.merge(InfrastructureLayer, webhookGatewayCartridge.layer)),
 );
 
-const JobsLive = JobsServiceLayer.pipe(Layer.provide(WebhookForwardingLive));
+const RequiredServicesLayer = Layer.mergeAll(
+  AppConfigCartridge.layer,
+  RequestBodyLimitCartridge.layer,
+  StorageLive,
+  DatabaseLive,
+  SchemaLive,
+  webhookGatewayCartridge.layer,
+  JobsLive,
+);
 
-const JobRunnerLive = JobRunnerLayer.pipe(Layer.provide(Layer.merge(JobsLive, DbClockLayer)));
+const OPTIONAL_CARTRIDGE_NAMES: ReadonlySet<string> = new Set([
+  dbEventsConsoleTapCartridge.name,
+  jobRunnerCartridge.name,
+]);
+
+const OptionalServicesLive = Layer.unwrap(
+  Effect.gen(function* () {
+    const disabledValue = yield* Config.String("FORGE_DISABLED_CARTRIDGES").pipe(
+      Config.withDefault(""),
+    );
+    const disabledNames = parseDisabledCartridges(disabledValue);
+    for (const name of disabledNames) {
+      if (!OPTIONAL_CARTRIDGE_NAMES.has(name)) {
+        yield* Effect.logWarning(
+          `FORGE_DISABLED_CARTRIDGES ignored "${name}": only optional cartridges (${[
+            ...OPTIONAL_CARTRIDGE_NAMES,
+          ].join(", ")}) can be disabled`,
+        );
+      }
+    }
+    const disabled = new Set(disabledNames);
+
+    return Layer.mergeAll(
+      optionalCartridge(dbEventsConsoleTapCartridge, disabled).pipe(
+        Layer.provide(dbEventsCartridge.layer),
+      ),
+      optionalCartridge(jobRunnerCartridge, disabled).pipe(Layer.provide(JobsLive)),
+    );
+  }),
+);
 
 const ApplicationServicesLive = Layer.merge(
-  InfrastructureLive,
-  Layer.mergeAll(
-    AppConfigLayer,
-    RequestBodyLimitLive,
-    LocalFileStorageLayer,
-    SqliteDatabaseLayer,
-    SchemaServiceLayer,
-    DbEventsConsoleTapLayer,
-    WebhookConfigLayer,
-    FetchHttpClient.layer,
-    WebhookForwardingLive,
-    JobsLive,
-    JobRunnerLive,
-  ).pipe(Layer.provide(InfrastructureLive)),
+  InfrastructureLayer,
+  Layer.merge(RequiredServicesLayer, OptionalServicesLive),
 );
 
 const HttpLive = Layer.merge(

@@ -10,10 +10,22 @@ export interface SiteDb {
 
 export const openConnection = (file: string): SiteDb => {
   const db = new DatabaseSync(file);
-  db.exec("PRAGMA journal_mode = WAL");
-  db.exec("PRAGMA synchronous = NORMAL");
-  db.exec("PRAGMA busy_timeout = 5000");
-  return { db, statements: new Map() };
+  return Exit.match(
+    Effect.runSyncExit(
+      Effect.sync(() => {
+        db.exec("PRAGMA journal_mode = WAL");
+        db.exec("PRAGMA synchronous = NORMAL");
+        db.exec("PRAGMA busy_timeout = 5000");
+      }),
+    ),
+    {
+      onSuccess: () => ({ db, statements: new Map() }),
+      onFailure: (cause) => {
+        db.close();
+        throw Cause.squash(cause);
+      },
+    },
+  );
 };
 
 export const prepareStatement = (site: SiteDb, sql: string): StatementSync => {

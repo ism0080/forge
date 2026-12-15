@@ -6,9 +6,9 @@ import {
   JobListResponseSchema,
   JobResponseSchema,
 } from "@ism0080/forge-core";
-import { FetchHttpClient, HttpPlatform } from "effect/unstable/http";
-import * as Etag from "effect/unstable/http/Etag";
-import * as HttpRouter from "effect/unstable/http/HttpRouter";
+import { FetchHttpClient, HttpPlatform } from "effect/http";
+import * as Etag from "effect/http/Etag";
+import * as HttpRouter from "effect/http/HttpRouter";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";

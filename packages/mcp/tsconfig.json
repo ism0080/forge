@@ -1,0 +1,12 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "composite": true,
+    "rootDir": "src",
+    "outDir": "dist",
+    "tsBuildInfoFile": "dist/.tsbuildinfo",
+    "lib": ["es2022", "dom"]
+  },
+  "include": ["src"],
+  "references": [{ "path": "../core" }, { "path": "../sdk" }]
+}
