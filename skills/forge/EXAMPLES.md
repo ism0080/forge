@@ -19,8 +19,12 @@ Fields:
 - `entry` (string, required): folder to deploy, relative to project root
 - `apiBaseUrl` (string, required): Forge API base URL
 - `spa` (boolean, optional, default `true`): serve `index.html` on route misses
+- `database.migrations` (string, optional): directory of Drizzle SQL migrations applied by `forge deploy` / `forge db push`
+- `cloud` (object, optional): defaults for `forge cloud` (`stack`, `stage`, `workerName`, `bucketName`, `databaseName`, `migrations`, `assetsDirectory`)
 
 Override the API base URL with the environment variable `FORGE_API_BASE_URL`.
+
+`forge init <name>` scaffolds the minimal floor (`forge.json`, `vite.config.ts`, `tsconfig.json`, `oxlint.config.ts`, `lefthook.yml`, `index.html`, `src/main.ts`). For the complete React 19 PWA reference — TanStack Router/Query, Tailwind CSS v4, shadcn/ui, vite-plugin-pwa, and Drizzle — see `apps/web` in the Forge monorepo.
 
 ## Vite plugin
 
@@ -226,7 +230,7 @@ The SQLite engine runs in WAL mode with a 5s busy timeout, so reads continue dur
 
 ### Drizzle schema and migrations
 
-The PWA owns its schema with Drizzle. Forge applies Drizzle Kit's generated SQL to that site's SQLite database during deployment.
+Your app owns its schema with Drizzle (see `apps/web` for the working reference). Forge applies Drizzle Kit's generated SQL to that site's SQLite database during deployment.
 
 ```ts
 // src/db/schema.ts
@@ -315,7 +319,7 @@ Forge manages `id`, `version`, `createdAt`, and `updatedAt`; define all four col
 
 ## Local registry
 
-The packages `@ism0080/forge-cli`, `@ism0080/forge-sdk`, `@ism0080/forge-vite-plugin`, and `@ism0080/forge-core` publish to `http://localhost:4873`.
+The published packages — `@ism0080/forge-cli`, `@ism0080/forge-sdk`, `@ism0080/forge-mcp`, `@ism0080/forge-vite-plugin`, `@ism0080/forge-core`, `@ism0080/forge-runtime`, `@ism0080/forge-templates`, and `@ism0080/oxlint-plugin-forge` — publish to `http://localhost:4873`.
 
 Publish from the monorepo:
 
@@ -323,6 +327,7 @@ Publish from the monorepo:
 pnpm --filter @ism0080/forge-sdk publish:local
 pnpm --filter @ism0080/forge-vite-plugin publish:local
 pnpm --filter @ism0080/forge-cli publish:local
+pnpm --filter @ism0080/forge-mcp publish:local
 ```
 
 Install in a consumer project:
@@ -349,7 +354,7 @@ pnpm --filter @ism0080/forge-cli build
 Commands:
 
 ```bash
-# Initialize a site (creates forge.json and a default index.html)
+# Initialize a site with the minimal floor
 forge init demo
 
 # Deploy using forge.json
@@ -366,10 +371,34 @@ forge plugins list
 
 # Start the local docker stack
 forge dev
+
+# Start the stdio MCP server projected from @ism0080/forge-core/api
+forge mcp
+forge mcp --base-url http://localhost:8787 --site-id demo
+
+# Alchemy 2 Cloudflare deployment (R2 + D1 + Worker + Cron Trigger)
+forge cloud plan
+forge cloud deploy
+forge cloud destroy
+forge cloud dev
 ```
+
+`forge init` writes the minimal floor: `forge.json`, `vite.config.ts`, `tsconfig.json`, `oxlint.config.ts`, `lefthook.yml`, `index.html`, and `src/main.ts`. Use `apps/web` as the living React PWA reference.
+
+`forge cloud` accepts `--stack <path>` (alias `--config`, default `./alchemy.run.ts`) and `--stage <name>`; both default from `cloud.stack` / `cloud.stage` in `forge.json` when present.
 
 Set `FORGE_API_BASE_URL` to target a different API:
 
 ```bash
 FORGE_API_BASE_URL=http://api.example.com forge deploy
+```
+
+## Workspace checks
+
+The Forge monorepo uses `lefthook.yml` as a pre-commit gate that runs `pnpm lint`, `pnpm typecheck`, `oxfmt --check`, `pnpm effect:canary`, and the VCS command policy in parallel:
+
+```bash
+pnpm exec lefthook install          # install the git hook once
+pnpm exec lefthook run pre-commit   # run all gate checks manually
+pnpm effect:canary                  # verify Effect language-service diagnostics
 ```

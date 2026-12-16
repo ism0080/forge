@@ -48,7 +48,7 @@ function Home() {
       <Card className="mx-auto max-w-xl">
         <CardHeader>
           <div className="flex items-center justify-between">
-            <CardTitle>{"{{siteId}}"}</CardTitle>
+            <CardTitle>Forge Web</CardTitle>
             <Badge>SQLite backed</Badge>
           </div>
           <CardDescription>

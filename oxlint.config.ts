@@ -42,10 +42,14 @@ export default defineConfig({
       rules: profiles.architecture,
     },
     {
-      files: ["packages/mcp/**/*.ts", "apps/cloud/**/*.ts"],
+      files: ["packages/mcp/**/*.ts", "apps/cloud/**/*.ts", "apps/web/**/*.{ts,tsx}"],
       rules: {
         "forge/no-server-import": profiles.architecture["forge/no-server-import"],
       },
+    },
+    {
+      files: ["apps/web/**/*.{ts,tsx}"],
+      rules: profiles.react,
     },
   ],
   env: {

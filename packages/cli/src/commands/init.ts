@@ -1,4 +1,10 @@
-import { CliError, DEFAULT_CONFIG, SiteId, type ForgeConfig } from "@ism0080/forge-core";
+import {
+  CliError,
+  DEFAULT_CONFIG,
+  ForgeConfigSchema,
+  SiteId,
+  type ForgeConfig,
+} from "@ism0080/forge-core";
 import { getTemplate, templates, type Template } from "@ism0080/forge-templates";
 import type { Mutable } from "effect/Types";
 import * as Config from "effect/Config";
@@ -9,6 +15,7 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
+import * as Schema from "effect/Schema";
 import { cliError } from "../config.js";
 
 const cwd = process.cwd();
@@ -43,7 +50,12 @@ export const initCommand = Command.make(
   "init",
   {
     siteId: Argument.String("site-id").pipe(Argument.optional),
-    template: Flag.String("template").pipe(Flag.withDefault("default")),
+    template: Flag.String("template").pipe(
+      Flag.withDefault("default"),
+      Flag.withDescription(
+        "Template id to scaffold (only 'default', the minimal Forge floor, is available)",
+      ),
+    ),
   },
   Effect.fn(function* ({ siteId, template }) {
     const path = yield* Path.Path;
@@ -70,10 +82,12 @@ export const initCommand = Command.make(
       config.database = templateConfig.database;
     }
 
+    const configJson = yield* Schema.encodeEffect(
+      Schema.fromJsonString(ForgeConfigSchema, { space: 2 }),
+    )(config).pipe(Effect.mapError(cliError("Unable to write forge.json")));
+
     yield* fs
-      // Allowed here to pretty format the config file for user readability
-      // oxlint-disable-next-line forge/no-global-json
-      .writeFileString(configPath, `${JSON.stringify(config, null, 2)}\n`)
+      .writeFileString(configPath, `${configJson}\n`)
       .pipe(Effect.mapError(cliError("Unable to write forge.json")));
 
     const hasIndex = yield* fs
@@ -84,6 +98,13 @@ export const initCommand = Command.make(
       yield* scaffoldTemplate(resolvedSiteId, templateDefinition);
     }
 
-    yield* Effect.log(`Initialized forge site '${resolvedSiteId}' with ${configPath}`);
+    yield* Effect.log(
+      `Initialized forge site '${resolvedSiteId}' with ${configPath} using template '${templateDefinition.id}'`,
+    );
   }),
-).pipe(Command.withDescription("Initialize a forge site in this folder"));
+).pipe(
+  Command.withDescription(
+    "Initialize a forge site in this folder with the minimal Vite + TypeScript floor " +
+      "(the living React PWA reference lives at apps/web in the Forge repo)",
+  ),
+);

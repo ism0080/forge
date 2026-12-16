@@ -1,0 +1,9 @@
+{
+  "siteId": "web",
+  "entry": "dist",
+  "apiBaseUrl": "http://localhost:8787",
+  "spa": true,
+  "database": {
+    "migrations": "drizzle"
+  }
+}

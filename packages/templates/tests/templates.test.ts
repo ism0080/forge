@@ -1,13 +1,28 @@
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
-import { sharedFiles, templates } from "../src/index.js";
+import { getTemplate, sharedFiles, templates } from "../src/index.js";
 
 const srcDir = fileURLToPath(new URL("../src", import.meta.url));
 const sharedPaths = new Set(sharedFiles.map((file) => file.path));
+const readForgeVersion = (): string => {
+  const raw = readFileSync(new URL("../package.json", import.meta.url), "utf8");
+  const match = raw.match(/"version":\s*"([^"]+)"/);
+  if (!match?.[1]) {
+    throw new Error("Unable to read version from packages/templates/package.json");
+  }
+  return match[1];
+};
+const forgeVersion = readForgeVersion();
 
 describe("templates", () => {
+  it("ships only the minimal default floor", () => {
+    expect(templates.map((template) => template.id)).toEqual(["default"]);
+    expect(getTemplate("default")).toBeDefined();
+    expect(getTemplate("pwa")).toBeUndefined();
+  });
+
   it.each(templates.map((template) => [template.id, template] as const))(
     "%s: has a name and description",
     (_id, template) => {
@@ -50,6 +65,75 @@ describe("templates", () => {
     },
   );
 
+  it("resolves @ism0080 dependencies to the current lockstep version", () => {
+    for (const template of templates) {
+      const pkg = template.files.find((file) => file.path === "package.json");
+      expect(pkg, "template must declare a package.json").toBeDefined();
+
+      const parsed: {
+        dependencies?: Record<string, string>;
+        devDependencies?: Record<string, string>;
+      } = JSON.parse(pkg!.content);
+      const dependencies = { ...parsed.dependencies, ...parsed.devDependencies };
+      const forgeDependencies = Object.entries(dependencies).filter(([name]) =>
+        name.startsWith("@ism0080/"),
+      );
+
+      expect(forgeDependencies.map(([name]) => name).sort()).toEqual([
+        "@ism0080/forge-sdk",
+        "@ism0080/forge-vite-plugin",
+        "@ism0080/oxlint-plugin-forge",
+      ]);
+
+      for (const [name, range] of forgeDependencies) {
+        expect(range, `${template.id}: ${name} must match the workspace version`).toBe(
+          `^${forgeVersion}`,
+        );
+        expect(range, `${template.id}: ${name} must not use the stale version`).not.toContain(
+          "0.3.2",
+        );
+      }
+    }
+  });
+
+  it("never leaves unresolved forgeVersion placeholders in generated files", () => {
+    for (const template of templates) {
+      for (const file of template.files) {
+        expect(
+          file.content,
+          `${template.id}: ${file.path} still contains {{forgeVersion}}`,
+        ).not.toContain("{{forgeVersion}}");
+        expect(file.content, `${template.id}: ${file.path} references stale 0.3.2`).not.toContain(
+          "0.3.2",
+        );
+      }
+    }
+  });
+
+  it("includes the minimal floor files and hooks", () => {
+    const template = getTemplate("default");
+    expect(template).toBeDefined();
+    const paths = new Set(template!.files.map((file) => file.path));
+
+    for (const required of [
+      ".gitignore",
+      "lefthook.yml",
+      "oxlint.config.ts",
+      "tsconfig.json",
+      "vite.config.ts",
+      "package.json",
+      "index.html",
+      "src/main.ts",
+    ]) {
+      expect(paths.has(required), `missing ${required}`).toBe(true);
+    }
+
+    const lefthook = template!.files.find((file) => file.path === "lefthook.yml");
+    expect(lefthook?.content).toContain("lint:");
+    expect(lefthook?.content).toContain("typecheck:");
+    expect(lefthook?.content).toContain("format-check:");
+  });
+
   it("writes the site id placeholder without surrounding whitespace", () => {
     for (const template of templates) {
       for (const file of template.files) {
@@ -59,12 +143,6 @@ describe("templates", () => {
         ).not.toMatch(/\{\{\s+siteId\s+\}\}/);
       }
     }
-  });
-
-  it("wires Drizzle migrations into the PWA forge config", () => {
-    const pwa = templates.find((template) => template.id === "pwa");
-    expect(pwa?.config?.entry).toBe("dist");
-    expect(pwa?.config?.database?.migrations).toBe("drizzle");
   });
 
   it("deploys the default template from its build output", () => {

@@ -1,6 +1,6 @@
 ---
 name: forge
-description: Helps develop, configure, and deploy sites in the Forge monorepo. Use for forge.json, the Forge CLI, Vite plugin, SDK (documents, typed Drizzle tables, uploads, webhooks, jobs), error handling, migrations, local registry installation, or site deployment.
+description: Helps develop, configure, and deploy sites in the Forge monorepo. Use for forge.json, the Forge CLI (including MCP and Cloudflare commands), Vite plugin, SDK (documents, typed Drizzle tables, uploads, webhooks, jobs), error handling, migrations, local registry installation, site deployment, or the apps/web living PWA reference.
 ---
 
 # Forge
@@ -13,6 +13,17 @@ description: Helps develop, configure, and deploy sites in the Forge monorepo. U
 4. Deploy: `forge deploy`
 
 Services: API at `http://localhost:8787`, NGINX at `http://localhost:8880`.
+
+## Workspace layout
+
+Forge shares one runtime and `HttpApi` contract across two adapters:
+
+- `apps/server`: Node adapter (`NodeHttpServer`, `node:sqlite`, local-file storage, `varlock`, domain-colocated cartridges for db/jobs/storage/webhook).
+- `apps/cloud`: Cloudflare adapter — Alchemy 2 stack with R2, D1, Worker, and Cron Trigger wired to `@ism0080/forge-runtime`.
+- `apps/web`: living, typechecked, linted, and tested React 19 PWA reference app (replaces the old unchecked `pwa` template); use it for TanStack Router/Query, Tailwind v4, shadcn/ui, and Drizzle examples.
+- `packages/core`: shared schemas, `HttpApi` (`@ism0080/forge-core/api`), and MCP/CLI capability projections.
+- `packages/runtime`: runtime-agnostic ports, `HttpApiBuilder` handlers, `routes`, CORS, and typed `Cartridge` primitives.
+- `packages/sdk`, `packages/mcp`, `packages/cli`, `packages/vite-plugin`, `packages/oxlint-plugin`, `packages/templates`.
 
 ## Workflows
 
@@ -37,6 +48,8 @@ Generate it with the CLI:
 ```bash
 forge init demo
 ```
+
+`forge init <name>` scaffolds the minimal floor: `forge.json`, `vite.config.ts`, `tsconfig.json`, `oxlint.config.ts`, `lefthook.yml`, `index.html`, and `src/main.ts`. For a complete React PWA, copy patterns from `apps/web` rather than expecting a full PWA scaffold.
 
 ### Decide whether to use the Vite plugin
 
@@ -132,7 +145,7 @@ CLI equivalents: `forge jobs list` and `forge jobs run <job-id>`. A background r
 
 ### Use SQLite with Drizzle
 
-Install Drizzle in the PWA:
+The living reference app in `apps/web` shows the full setup. Install Drizzle in your app:
 
 ```bash
 pnpm add drizzle-orm
@@ -235,5 +248,33 @@ forge deploy ./dist demo
 ```
 
 Positional deployment does not load `database.migrations`; use `forge.json` for migration-aware deployments.
+
+### Deploy to Cloudflare
+
+The Cloudflare adapter lives in `apps/cloud`: an Alchemy 2 stack provisioning R2, D1, a Worker, and a Cron Trigger wired to `@ism0080/forge-runtime`.
+
+```bash
+forge cloud plan
+forge cloud deploy
+forge cloud destroy
+forge cloud dev
+```
+
+`--stack` (alias `--config`) defaults to `./alchemy.run.ts`, and `--stage` selects the Alchemy stage. Both fall back to `cloud.stack` / `cloud.stage` in `forge.json`.
+
+### Use the MCP server
+
+`forge mcp` starts a stdio MCP server projected from `@ism0080/forge-core/api` and backed by `@ism0080/forge-mcp`. Tools mirror the HTTP API capabilities (health, documents, tables, jobs, sites, plugins, uploads, webhooks).
+
+```bash
+forge mcp
+forge mcp --base-url http://localhost:8787 --site-id demo
+```
+
+Without flags it reads `apiBaseUrl` and `siteId` from `forge.json`.
+
+### Repository checks
+
+`lefthook.yml` is the pre-commit gate and runs `pnpm lint`, `pnpm typecheck`, `oxfmt --check`, `pnpm effect:canary`, and the VCS command policy in parallel. `pnpm effect:canary` checks that Effect language-service diagnostics still fire in the patched TypeScript compiler. Install the hook with `pnpm exec lefthook install`; run it manually with `pnpm exec lefthook run pre-commit`.
 
 Use [EXAMPLES.md](EXAMPLES.md) for migration limits, SQLite operations, troubleshooting context, and complete examples.

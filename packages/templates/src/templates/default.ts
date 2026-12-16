@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { sharedFiles } from "../shared-files.js";
+import { forgeVersion, sharedFiles } from "../shared-files.js";
 import type { Template } from "../types.js";
 
 const read = (name: string) =>
@@ -8,7 +8,7 @@ const read = (name: string) =>
 export const defaultTemplate: Template = {
   id: "default",
   name: "Default",
-  description: "A minimal Forge site with Vite, TypeScript, oxlint, and oxfmt.",
+  description: "A minimal Forge site with Vite, TypeScript, oxlint, oxfmt, and lefthook.",
   config: {
     entry: "dist",
   },
@@ -20,7 +20,7 @@ export const defaultTemplate: Template = {
     },
     {
       path: "package.json",
-      content: read("package.json"),
+      content: read("package.json").replace(/\{\{forgeVersion\}\}/g, forgeVersion),
     },
     {
       path: "tsconfig.json",

@@ -11,6 +11,7 @@ FROM base AS deps
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY apps/server/package.json apps/server/package.json
 COPY apps/cloud/package.json apps/cloud/package.json
+COPY apps/web/package.json apps/web/package.json
 COPY packages/core/package.json packages/core/package.json
 COPY packages/runtime/package.json packages/runtime/package.json
 COPY packages/cli/package.json packages/cli/package.json
@@ -46,6 +47,7 @@ FROM base AS prod-deps
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY apps/server/package.json apps/server/package.json
 COPY apps/cloud/package.json apps/cloud/package.json
+COPY apps/web/package.json apps/web/package.json
 COPY packages/core/package.json packages/core/package.json
 COPY packages/runtime/package.json packages/runtime/package.json
 COPY packages/cli/package.json packages/cli/package.json

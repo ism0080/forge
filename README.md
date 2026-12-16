@@ -1,18 +1,25 @@
 # Forge
 
-Forge is a local-first toolkit for building small, mobile-friendly web apps and PWAs. It keeps everything on your machine: a local dev server, filesystem storage, and a CLI that scaffolds projects from templates.
+Forge is a local-first toolkit for building small, mobile-friendly web apps and PWAs. Sites share one runtime and HTTP contract across two adapters: a Node server for local development and a Cloudflare Worker for cloud deployment. The CLI scaffolds the minimal floor and exposes the runtime to both humans and agents.
 
-- `packages/server`: Effect-based local API with filesystem storage and a simple document database
-- `packages/cli`: `forge` CLI (`init`, `deploy`, `plugins list`, `dev`) with project templates
-- `packages/templates`: starter templates used by `forge init`
-- `packages/core`: shared types and configuration contracts
-- `packages/sdk`: reusable SDK (`createClient`) for DB, uploads, and webhooks
-- `packages/vite-plugin`: Vite plugin that injects `forge.json` values through `virtual:forge`
-- `docker-compose.yml`: local stack with API, persistent local storage, and NGINX
+## Workspace layout
+
+- `apps/server`: Node adapter built on `NodeHttpServer` with per-site `node:sqlite` databases, local-file storage, `varlock` environment loading, and domain-colocated cartridges (`db`, `jobs`, `storage`, `webhook`).
+- `apps/cloud`: Cloudflare adapter — an Alchemy 2 stack with R2, D1, a Worker, and a Cron Trigger, wired to `@ism0080/forge-runtime`.
+- `apps/web`: living, typechecked, linted, and tested React 19 PWA reference app (replaces the old unchecked `pwa` template).
+- `packages/core`: shared schemas, the `HttpApi` contract (`@ism0080/forge-core/api`), and MCP/CLI capability projections.
+- `packages/runtime`: runtime-agnostic ports, `HttpApiBuilder` handlers, `routes`, CORS middleware, and typed `Cartridge` primitives.
+- `packages/sdk`: reusable SDK (`createClient`) for DB, uploads, webhooks, and jobs.
+- `packages/mcp`: stdio MCP server backed by the capability projections.
+- `packages/cli`: `forge` CLI (`init`, `deploy`, `db push`, `jobs`, `plugins`, `dev`, `cloud`, `mcp`).
+- `packages/templates`: minimal-floor template used by `forge init`.
+- `packages/vite-plugin`: Vite plugin that injects `forge.json` values through `virtual:forge`.
+- `packages/oxlint-plugin`: Forge oxlint rules and profiles.
+- `docker-compose.yml`: local stack with API, persistent local storage, and NGINX.
 
 ## Requirements
 
-- Node.js 22+
+- Node.js 26+
 - pnpm 10+
 - Docker + Docker Compose
 
@@ -60,30 +67,27 @@ webhook gateway is disabled unless `EXTERNAL_API_URL` (and usually
 
 ## Templates
 
-`forge init` scaffolds a new project from a template in `packages/templates`:
+`forge init <name>` scaffolds the smallest useful floor — `forge.json`, `vite.config.ts`, `tsconfig.json`, `oxlint.config.ts`, `lefthook.yml`, `index.html`, and `src/main.ts`:
 
 ```bash
 forge init my-app
-forge init --template pwa my-app
 ```
 
-Available templates:
+For a full reference, see the living PWA app in `apps/web`: a typechecked, linted, and tested React 19 app with Vite, Tailwind CSS v4, [TanStack Query](https://tanstack.com/query), [TanStack Router](https://tanstack.com/router), [vite-plugin-pwa](https://vite-pwa-org.netlify.app/), [shadcn/ui](https://ui.shadcn.com), and Drizzle. It replaces the old unchecked `pwa` template.
 
-- `default`: minimal Vite + TypeScript site with oxlint, oxfmt, and Forge SDK
-- `pwa`: React PWA starter with Vite, Tailwind CSS v4, [TanStack Query](https://tanstack.com/query), [TanStack Router](https://tanstack.com/router), [vite-plugin-pwa](https://vite-pwa-org.netlify.app/), and [shadcn/ui](https://ui.shadcn.com)
-
-Lint/format config (`oxlint.config.ts`, `.gitignore`) is shared from `packages/templates/src/shared`, while `tsconfig.json` and `package.json` are template-specific. Generated apps extend `@total-typescript/tsconfig/bundler/dom/app`.
+The generated floor extends `@total-typescript/tsconfig/bundler/dom/app` and includes the shared oxlint configuration and Lefthook pre-commit gate.
 
 ## Build and run CLI
 
 ```bash
 pnpm --filter @ism0080/forge-cli build
 node packages/cli/dist/index.js init demo
-node packages/cli/dist/index.js init --template pwa demo
 node packages/cli/dist/index.js deploy
 node packages/cli/dist/index.js deploy ./dist demo
 node packages/cli/dist/index.js plugins list
 node packages/cli/dist/index.js dev
+node packages/cli/dist/index.js mcp
+node packages/cli/dist/index.js cloud plan
 ```
 
 `deploy` supports optional positional arguments:
@@ -91,13 +95,39 @@ node packages/cli/dist/index.js dev
 - `deploy <folder> <site-id>` deploys without requiring `forge.json`
 - `deploy` (without args) continues to read `forge.json`
 
+### MCP
+
+`forge mcp` starts a stdio MCP server projected from `@ism0080/forge-core/api`, so tools mirror the HTTP API endpoints. Options `--base-url` and `--site-id` override values from `forge.json`:
+
+```bash
+forge mcp
+forge mcp --base-url http://localhost:8787 --site-id demo
+```
+
+### Cloud deployment
+
+`forge cloud` wraps Alchemy 2 commands against `apps/cloud`'s stack (R2, D1, Worker, and Cron Trigger wired to `@ism0080/forge-runtime`):
+
+```bash
+forge cloud plan
+forge cloud deploy
+forge cloud destroy
+forge cloud dev
+```
+
+`--stack` (alias `--config`) selects the Alchemy entrypoint (default `./alchemy.run.ts`), and `--stage` selects the stage. Both default to `cloud.stack` / `cloud.stage` in `forge.json` when present. The Cloudflare adapter uses D1 for the database and R2 for asset storage.
+
+### Commit gate
+
+`lefthook.yml` runs `pnpm lint`, `pnpm typecheck`, `oxfmt --check`, `pnpm effect:canary`, and the VCS command policy in parallel on pre-commit. `pnpm effect:canary` verifies that Effect language-service diagnostics (such as `floatingEffect` and `runEffectInsideEffect`) still fire through the patched TypeScript compiler; install the git hook once with `pnpm exec lefthook install`.
+
 ## DB API
 
-The server stores documents in a per-site SQLite database (`node:sqlite`, WAL mode):
+The Node adapter stores documents in a per-site SQLite database (`node:sqlite`, WAL mode); the Cloudflare adapter implements the same runtime ports on D1.
 
-- Service interface: `packages/server/src/services/db/service.ts`
-- SQLite adapter: `packages/server/src/services/db/sqlite.ts`
-- Per-site connections: `packages/server/src/services/db/sqlite-connection.ts`
+- Service interface: `packages/runtime/src/services/db/service.ts`
+- SQLite adapter: `apps/server/src/cartridges/db/sqlite.ts`
+- Per-site connections: `apps/server/src/cartridges/db/sqlite-connection.ts`
 
 Current endpoints:
 
@@ -115,7 +145,7 @@ Notes:
 - Documents include `version` (starting at `1` and incrementing on each update).
 - If `expectedVersion` does not match, the API returns `409 version conflict`.
 - `search` runs an FTS5 full-text query over the document JSON for the collection.
-- The DB adapter emits create/update/delete change events through a pluggable events service (`packages/server/src/db/events.ts`).
+- The DB adapter emits create/update/delete change events through a pluggable events service (`packages/runtime/src/services/db/events.ts`).
 - Current default wiring uses an in-memory pub/sub bus (`DbEventsInMemoryLayer`) plus a console tap (`DbEventsConsoleTapLayer`), ready for websocket fanout wiring.
 - Migration history stores server-computed SHA-256 hashes, timestamps, durations, and deployment IDs. Limits are configured with `DB_MIGRATION_MAX_COUNT`, `DB_MIGRATION_MAX_BYTES`, `DB_MIGRATION_MAX_BUNDLE_BYTES`, and `DB_MIGRATION_TIMEOUT_MS`.
 
@@ -361,8 +391,7 @@ Generated `forge.json` (default template):
 }
 ```
 
-The PWA template also sets `"database": { "migrations": "drizzle" }` so `forge deploy`
-applies pending migrations before uploading assets.
+The living reference app in `apps/web` also sets `"database": { "migrations": "drizzle" }` so `forge deploy` applies pending migrations before uploading assets.
 
 When `spa` is `true`, non-asset route misses fall back to `index.html` for client-side routing.
 

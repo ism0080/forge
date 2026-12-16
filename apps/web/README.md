@@ -1,6 +1,6 @@
-# Forge PWA starter
+# Forge Web
 
-A React PWA starter backed by Forge's SQLite storage with Drizzle.
+The reference React PWA for Forge, backed by Forge's SQLite storage with Drizzle.
 
 ## Database
 
@@ -13,7 +13,7 @@ already wired, so deploys apply pending migrations before assets are uploaded:
 
 ```json
 {
-  "siteId": "{{siteId}}",
+  "siteId": "web",
   "entry": "dist",
   "apiBaseUrl": "http://localhost:8787",
   "spa": true,
@@ -23,7 +23,7 @@ already wired, so deploys apply pending migrations before assets are uploaded:
 }
 ```
 
-The Vite plugin serves the app under `/s/{{siteId}}/` and points the TanStack
+The Vite plugin serves the app under `/s/web/` and points the TanStack
 Router at the same base path.
 
 Generate migrations after changing the schema, build, then deploy (or run

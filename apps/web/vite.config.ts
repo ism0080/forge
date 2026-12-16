@@ -20,8 +20,8 @@ export default defineConfig({
     VitePWA({
       registerType: "autoUpdate",
       manifest: {
-        name: "{{siteId}}",
-        short_name: "{{siteId}}",
+        name: "Forge Web",
+        short_name: "Forge Web",
         theme_color: "#0f172a",
         background_color: "#0f172a",
         display: "standalone",
