@@ -4,7 +4,8 @@
     "jsx": "react-jsx",
     "baseUrl": ".",
     "paths": {
-      "@/*": ["./src/*"]
+      "@/*": ["./src/*"],
+      "@ism0080/forge-vite-plugin/client": ["../../packages/vite-plugin/src/client.d.ts"]
     }
   },
   "exclude": ["dist", "node_modules"]

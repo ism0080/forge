@@ -12,7 +12,6 @@ Forge is a local-first toolkit for building small, mobile-friendly web apps and 
 - `packages/sdk`: reusable SDK (`createClient`) for DB, uploads, webhooks, and jobs.
 - `packages/mcp`: stdio MCP server backed by the capability projections.
 - `packages/cli`: `forge` CLI (`init`, `deploy`, `db push`, `jobs`, `plugins`, `dev`, `cloud`, `mcp`).
-- `packages/templates`: minimal-floor template used by `forge init`.
 - `packages/vite-plugin`: Vite plugin that injects `forge.json` values through `virtual:forge`.
 - `packages/oxlint-plugin`: Forge oxlint rules and profiles.
 - `docker-compose.yml`: local stack with API, persistent local storage, and NGINX.

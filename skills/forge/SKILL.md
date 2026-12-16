@@ -23,7 +23,7 @@ Forge shares one runtime and `HttpApi` contract across two adapters:
 - `apps/web`: living, typechecked, linted, and tested React 19 PWA reference app (replaces the old unchecked `pwa` template); use it for TanStack Router/Query, Tailwind v4, shadcn/ui, and Drizzle examples.
 - `packages/core`: shared schemas, `HttpApi` (`@ism0080/forge-core/api`), and MCP/CLI capability projections.
 - `packages/runtime`: runtime-agnostic ports, `HttpApiBuilder` handlers, `routes`, CORS, and typed `Cartridge` primitives.
-- `packages/sdk`, `packages/mcp`, `packages/cli`, `packages/vite-plugin`, `packages/oxlint-plugin`, `packages/templates`.
+- `packages/sdk`, `packages/mcp`, `packages/cli`, `packages/vite-plugin`, `packages/oxlint-plugin`.
 
 ## Workflows
 

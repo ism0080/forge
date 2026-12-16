@@ -8,10 +8,5 @@
     "tsBuildInfoFile": "dist/.tsbuildinfo"
   },
   "include": ["src"],
-  "references": [
-    { "path": "../core" },
-    { "path": "../templates" },
-    { "path": "../sdk" },
-    { "path": "../mcp" }
-  ]
+  "references": [{ "path": "../core" }, { "path": "../sdk" }, { "path": "../mcp" }]
 }

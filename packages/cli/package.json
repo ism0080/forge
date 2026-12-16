@@ -18,7 +18,6 @@
     "@ism0080/forge-core": "workspace:*",
     "@ism0080/forge-mcp": "workspace:*",
     "@ism0080/forge-sdk": "workspace:*",
-    "@ism0080/forge-templates": "workspace:*",
     "effect": "4.2.1"
   },
   "devDependencies": {

@@ -319,7 +319,7 @@ Forge manages `id`, `version`, `createdAt`, and `updatedAt`; define all four col
 
 ## Local registry
 
-The published packages — `@ism0080/forge-cli`, `@ism0080/forge-sdk`, `@ism0080/forge-mcp`, `@ism0080/forge-vite-plugin`, `@ism0080/forge-core`, `@ism0080/forge-runtime`, `@ism0080/forge-templates`, and `@ism0080/oxlint-plugin-forge` — publish to `http://localhost:4873`.
+The published packages — `@ism0080/forge-cli`, `@ism0080/forge-sdk`, `@ism0080/forge-mcp`, `@ism0080/forge-vite-plugin`, `@ism0080/forge-core`, `@ism0080/forge-runtime`, and `@ism0080/oxlint-plugin-forge` — publish to `http://localhost:4873`.
 
 Publish from the monorepo:
 

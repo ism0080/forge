@@ -18,9 +18,6 @@ export default defineConfig({
       ),
       "@ism0080/forge-mcp": fileURLToPath(new URL("./packages/mcp/src/index.ts", import.meta.url)),
       "@ism0080/forge-sdk": fileURLToPath(new URL("./packages/sdk/src/index.ts", import.meta.url)),
-      "@ism0080/forge-templates": fileURLToPath(
-        new URL("./packages/templates/src/index.ts", import.meta.url),
-      ),
     },
   },
   test: {

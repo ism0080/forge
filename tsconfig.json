@@ -4,7 +4,6 @@
   "references": [
     { "path": "./packages/core" },
     { "path": "./packages/runtime" },
-    { "path": "./packages/templates" },
     { "path": "./packages/sdk" },
     { "path": "./packages/mcp" },
     { "path": "./packages/cli" },

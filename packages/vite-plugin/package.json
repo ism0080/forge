@@ -15,7 +15,7 @@
   },
   "scripts": {
     "build": "tsc -b && node scripts/copy-types.mjs",
-    "typecheck": "tsc -b --pretty false",
+    "typecheck": "tsc -b --pretty false && node scripts/copy-types.mjs",
     "publish:local": "pnpm build && pnpm publish --registry http://localhost:4873 --no-git-checks --tag local"
   },
   "dependencies": {

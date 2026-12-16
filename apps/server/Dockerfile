@@ -17,7 +17,6 @@ COPY packages/runtime/package.json packages/runtime/package.json
 COPY packages/cli/package.json packages/cli/package.json
 COPY packages/mcp/package.json packages/mcp/package.json
 COPY packages/sdk/package.json packages/sdk/package.json
-COPY packages/templates/package.json packages/templates/package.json
 COPY packages/oxlint-plugin/package.json packages/oxlint-plugin/package.json
 COPY packages/vite-plugin/package.json packages/vite-plugin/package.json
 
@@ -53,7 +52,6 @@ COPY packages/runtime/package.json packages/runtime/package.json
 COPY packages/cli/package.json packages/cli/package.json
 COPY packages/mcp/package.json packages/mcp/package.json
 COPY packages/sdk/package.json packages/sdk/package.json
-COPY packages/templates/package.json packages/templates/package.json
 COPY packages/oxlint-plugin/package.json packages/oxlint-plugin/package.json
 COPY packages/vite-plugin/package.json packages/vite-plugin/package.json
 
