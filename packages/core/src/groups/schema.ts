@@ -74,7 +74,7 @@ export const SchemaGroup = HttpApiGroup.make("server.schema").add(
     payload: Schema.Struct({
       siteId: SiteId,
       data: RowSchema,
-      expectedVersion: Schema.optional(Schema.Number),
+      expectedVersion: Schema.optional(Schema.Finite),
     }),
   }),
   HttpApiEndpoint.delete("schema.rows.delete", "/api/tables/:table/:id", {
@@ -83,7 +83,7 @@ export const SchemaGroup = HttpApiGroup.make("server.schema").add(
     params: Schema.Struct({ table: Schema.String, id: Schema.String }),
     query: Schema.Struct({
       siteId: SiteId,
-      expectedVersion: Schema.optional(Schema.Number),
+      expectedVersion: Schema.optional(Schema.Finite),
     }),
   }),
 );

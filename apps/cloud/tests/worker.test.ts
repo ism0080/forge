@@ -312,7 +312,7 @@ describe("Forge cloud worker", () => {
     expect(await response.text()).not.toContain("should not be served");
   });
 
-  it("rejects migrations touching shared internal tables with SchemaMigrationError", () =>
+  it.effect("rejects migrations touching shared internal tables with SchemaMigrationError", () =>
     Effect.gen(function* () {
       const layer = dbCartridges
         .makeD1SchemaLayer(makeDatabase())
@@ -329,7 +329,8 @@ describe("Forge cloud worker", () => {
         expect(error).toBeInstanceOf(SchemaMigrationError);
         expect(error).toMatchObject({ message: expect.stringContaining("protected table") });
       }
-    }));
+    }),
+  );
 
   it("serves the shared directory and OpenAPI routes", async () => {
     const env = makeEnv();

@@ -104,7 +104,7 @@ const createDbSubscription = (
 ): (() => void) => {
   const wsUrl = buildEventsUrl(baseUrl, siteId, { collection }).replace(/^http/i, "ws");
   return openEventSocket(wsUrl, handlers, (raw) => {
-    const decoded = Schema.decodeUnknownOption(DbChangeEventFromJson)(raw);
+    const decoded = Schema.decodeOption(DbChangeEventFromJson)(raw);
     if (Option.isNone(decoded)) {
       return;
     }
@@ -143,7 +143,7 @@ const createRowSubscription = (
 ): (() => void) => {
   const wsUrl = buildEventsUrl(baseUrl, siteId, { table }).replace(/^http/i, "ws");
   return openEventSocket(wsUrl, handlers, (raw) => {
-    const decoded = Schema.decodeUnknownOption(SchemaRowChangeEventFromJson)(raw);
+    const decoded = Schema.decodeOption(SchemaRowChangeEventFromJson)(raw);
     if (Option.isNone(decoded)) {
       return;
     }

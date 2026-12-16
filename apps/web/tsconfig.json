@@ -2,7 +2,6 @@
   "extends": "@total-typescript/tsconfig/bundler/dom/app",
   "compilerOptions": {
     "jsx": "react-jsx",
-    "baseUrl": ".",
     "paths": {
       "@/*": ["./src/*"],
       "@ism0080/forge-vite-plugin/client": ["../../packages/vite-plugin/src/client.d.ts"]

@@ -33,13 +33,13 @@ const JobRowSchema = Schema.Struct({
   name: Schema.String,
   schedule: Schema.String,
   payload: Schema.NullOr(Schema.String),
-  enabled: Schema.Number,
-  next_run_at: Schema.Number,
-  last_run_at: Schema.NullOr(Schema.Number),
+  enabled: Schema.Finite,
+  next_run_at: Schema.Finite,
+  last_run_at: Schema.NullOr(Schema.Finite),
   last_status: Schema.NullOr(Schema.String),
   last_error: Schema.NullOr(Schema.String),
-  run_count: Schema.Number,
-  version: Schema.Number,
+  run_count: Schema.Finite,
+  version: Schema.Finite,
   created_at: Schema.String,
   updated_at: Schema.String,
 });
@@ -95,10 +95,11 @@ const makeJobs = (db: D1Database) =>
         const payload =
           payloadJson === null
             ? undefined
-            : yield* Effect.try({
-                try: () => Schema.decodeUnknownSync(JobPayloadFromJson)(payloadJson),
-                catch: (cause) => new DbOperationError({ operation: "parseJobPayload", cause }),
-              });
+            : yield* Schema.decodeEffect(JobPayloadFromJson)(payloadJson).pipe(
+                Effect.mapError(
+                  (cause) => new DbOperationError({ operation: "parseJobPayload", cause }),
+                ),
+              );
         const definition: Mutable<JobDefinitionInput> = {
           id: row.id,
           siteId: row.site_id,
@@ -131,7 +132,7 @@ const makeJobs = (db: D1Database) =>
         if (raw === null) {
           return undefined;
         }
-        return Schema.decodeUnknownSync(JobRowSchema)(raw);
+        return Schema.decodeSync(JobRowSchema)(raw);
       });
 
     const readJobIdRow = (
@@ -146,7 +147,7 @@ const makeJobs = (db: D1Database) =>
         if (raw === null) {
           return undefined;
         }
-        return Schema.decodeUnknownSync(JobIdRowSchema)(raw);
+        return Schema.decodeSync(JobIdRowSchema)(raw);
       });
 
     const reschedule = (
@@ -162,7 +163,7 @@ const makeJobs = (db: D1Database) =>
         Effect.gen(function* () {
           const rows = yield* runStatement("listJobs", async () => {
             const result = await db.prepare(SELECT_JOBS_SQL).bind(siteId).all<JobRow>();
-            return Schema.decodeUnknownSync(JobRowsSchema)(result.results);
+            return Schema.decodeSync(JobRowsSchema)(result.results);
           });
           return yield* Effect.forEach(rows, parseJob);
         }),
@@ -396,7 +397,7 @@ const makeJobs = (db: D1Database) =>
         Effect.gen(function* () {
           const rows = yield* runStatement("listDueJobs", async () => {
             const result = await db.prepare(SELECT_DUE_JOBS_SQL).bind(nowMs).all<JobRow>();
-            return Schema.decodeUnknownSync(JobRowsSchema)(result.results);
+            return Schema.decodeSync(JobRowsSchema)(result.results);
           });
           let processed = 0;
           for (const row of rows) {

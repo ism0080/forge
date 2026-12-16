@@ -17,15 +17,15 @@ import { StorageError, StorageNotFoundError } from "@ism0080/forge-core";
 import { type StorageApi, StorageService } from "@ism0080/forge-runtime";
 import { cleanKey } from "./keys.js";
 
-export class S3ObjectStoreError extends Schema.TaggedError<S3ObjectStoreError>()(
-  "S3ObjectStoreError",
-  {
-    operation: Schema.String,
-    key: Schema.String,
-    notFound: Schema.Boolean,
-    cause: Schema.Defect(),
-  },
-) {}
+export class S3ObjectStoreError extends Schema.TaggedError<
+  S3ObjectStoreError,
+  { readonly brand: unique symbol }
+>()("S3ObjectStoreError", {
+  operation: Schema.String,
+  key: Schema.String,
+  notFound: Schema.Boolean,
+  cause: Schema.Defect(),
+}) {}
 
 export interface S3ObjectStoreApi {
   readonly putObject: (

@@ -152,14 +152,13 @@ const parseListCursor = (
 ): Effect.Effect<{ readonly sql: string; readonly params: Array<string> }> =>
   cursor === undefined
     ? Effect.succeed({ sql: "", params: [] })
-    : Schema.decodeUnknownEffect(ListCursorFromJson)(cursor).pipe(
-        Effect.matchEffect({
-          onFailure: () => Effect.succeed({ sql: "", params: [] }),
-          onSuccess: ({ created, id }) =>
-            Effect.succeed({
-              sql: `AND (${quoteIdentifier(createdColumn)} ${comparator} ? OR (${quoteIdentifier(createdColumn)} = ? AND ${quoteIdentifier("id")} ${comparator} ?))`,
-              params: [created, created, id],
-            }),
+    : Schema.decodeEffect(ListCursorFromJson)(cursor).pipe(
+        Effect.match({
+          onFailure: () => ({ sql: "", params: [] }),
+          onSuccess: ({ created, id }) => ({
+            sql: `AND (${quoteIdentifier(createdColumn)} ${comparator} ? OR (${quoteIdentifier(createdColumn)} = ? AND ${quoteIdentifier("id")} ${comparator} ?))`,
+            params: [created, created, id],
+          }),
         }),
       );
 
@@ -462,11 +461,13 @@ const make = Effect.gen(function* () {
         if (columns.has("updated_at")) values.updated_at = createdAt;
         else if (columns.has("updatedAt")) values.updatedAt = createdAt;
         for (const column of dataColumns) {
-          values[column] = yield* Effect.try({
-            try: () => Schema.decodeUnknownSync(SqliteColumnValueSchema)(data[column]),
-            catch: () =>
-              new SchemaInvalidInputError({ message: INVALID_SQLITE_VALUE_MESSAGE(column) }),
-          });
+          values[column] = yield* Schema.decodeUnknownEffect(SqliteColumnValueSchema)(
+            data[column],
+          ).pipe(
+            Effect.mapError(
+              () => new SchemaInvalidInputError({ message: INVALID_SQLITE_VALUE_MESSAGE(column) }),
+            ),
+          );
         }
         const insertColumns = Object.keys(values);
         const sql = `INSERT INTO ${quoteIdentifier(table)} (${insertColumns.map(quoteIdentifier).join(", ")}) VALUES (${insertColumns.map(() => "?").join(", ")})`;
@@ -505,11 +506,11 @@ const make = Effect.gen(function* () {
         });
         const updatedAt = yield* clock.currentTimeMs;
         const values = yield* Effect.forEach(dataColumns, (column) =>
-          Effect.try({
-            try: () => Schema.decodeUnknownSync(SqliteColumnValueSchema)(input.data[column]),
-            catch: () =>
-              new SchemaInvalidInputError({ message: INVALID_SQLITE_VALUE_MESSAGE(column) }),
-          }),
+          Schema.decodeUnknownEffect(SqliteColumnValueSchema)(input.data[column]).pipe(
+            Effect.mapError(
+              () => new SchemaInvalidInputError({ message: INVALID_SQLITE_VALUE_MESSAGE(column) }),
+            ),
+          ),
         );
         const outcome = yield* runSync("updateRow", () =>
           runInTransaction(site, () => {

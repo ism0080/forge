@@ -89,7 +89,7 @@ and enables its profiles:
 - `react` (PWA template) — `forge/no-fixed-height-on-content`: content-bearing
   elements must size themselves from line-height and padding. Use `min-h-*` or
   the approved control heights (`h-6 h-8 h-9 h-10`, `size-3 size-4 size-6
-size-8 size-9 size-10`). Do not disable rules to work around violations.
+  size-8 size-9 size-10`). Do not disable rules to work around violations.
 
 ## Versioning
 

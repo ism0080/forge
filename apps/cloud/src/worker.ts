@@ -71,7 +71,7 @@ const badRequest = (message: string): Response =>
 const SAFE_SITE_ID_PATTERN = /^(?!\.{1,2}$)(?!.*\.\.)[A-Za-z0-9][A-Za-z0-9._-]*$/;
 
 const decodeSiteIdParam = (value: string): SiteId | undefined => {
-  const decoded = Schema.decodeUnknownOption(SiteId)(value);
+  const decoded = Schema.decodeOption(SiteId)(value);
   if (Option.isNone(decoded)) {
     return undefined;
   }

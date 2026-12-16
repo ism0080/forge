@@ -7,10 +7,13 @@ export interface MailMessage {
   readonly html?: string;
 }
 
-export class MailError extends Schema.TaggedError<MailError>()("MailError", {
-  operation: Schema.String,
-  cause: Schema.optional(Schema.Defect()),
-}) {}
+export class MailError extends Schema.TaggedError<MailError, { readonly brand: unique symbol }>()(
+  "MailError",
+  {
+    operation: Schema.String,
+    cause: Schema.optional(Schema.Defect()),
+  },
+) {}
 
 export interface MailApi {
   readonly send: (message: MailMessage) => Effect.Effect<void, MailError>;

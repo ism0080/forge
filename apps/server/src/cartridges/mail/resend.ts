@@ -3,13 +3,13 @@ import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
 import { type MailApi, MailError, type MailMessage, MailService } from "./service.js";
 
-export class ResendDeliveryError extends Schema.TaggedError<ResendDeliveryError>()(
-  "ResendDeliveryError",
-  {
-    message: Schema.String,
-    status: Schema.optional(Schema.Number),
-  },
-) {}
+export class ResendDeliveryError extends Schema.TaggedError<
+  ResendDeliveryError,
+  { readonly brand: unique symbol }
+>()("ResendDeliveryError", {
+  message: Schema.String,
+  status: Schema.optional(Schema.Finite),
+}) {}
 
 export interface ResendClientApi {
   readonly sendEmail: (

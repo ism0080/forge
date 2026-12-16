@@ -38,7 +38,7 @@ describe("createFloorFiles", () => {
       return;
     }
 
-    const pkg = Schema.decodeUnknownSync(FloorPackageSchema)(pkgFile.content);
+    const pkg = Schema.decodeSync(FloorPackageSchema)(pkgFile.content);
     expect(pkg.name).toBe("demo");
     expect(pkg.dependencies["@ism0080/forge-sdk"]).toBe(`^${version}`);
     expect(pkg.devDependencies["@ism0080/forge-vite-plugin"]).toBe(`^${version}`);

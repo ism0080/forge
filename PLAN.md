@@ -34,7 +34,7 @@ browser SDK. It is not a multi-tenant platform: Tailscale is the trust boundary.
   `ForgeApiError`.
 - `packages/mcp` — stdio MCP server projected from the core contract.
 - `packages/cli` — `forge init | deploy | db push | jobs | plugins | dev |
-cloud | mcp`.
+  cloud | mcp`.
 - `packages/vite-plugin` — exposes `forge.json` via `virtual:forge`; sets Vite
   `base` to `/s/<siteId>/` and exports `basePath`.
 - `packages/oxlint-plugin` — `@ism0080/oxlint-plugin-forge` profiles.

@@ -13,7 +13,7 @@
     "typecheck": "pnpm -r typecheck && tsc -p tsconfig.tests.json",
     "test": "node scripts/versions.mjs check && vitest run",
     "test:watch": "vitest",
-    "prepare": "effect-language-service patch",
+    "prepare": "effect-tsgo patch",
     "cli:global": "pnpm --filter @ism0080/forge-cli build && pnpm add -g ./packages/cli",
     "cli:link": "pnpm --filter @ism0080/forge-cli build && pnpm --dir packages/cli link --global",
     "lint": "oxlint --config oxlint.config.ts",
@@ -24,19 +24,19 @@
     "publish:all": "pnpm version:all && pnpm -r --if-present publish:local && node scripts/versions.mjs tag"
   },
   "devDependencies": {
-    "@effect/language-service": "^0.87.5",
+    "@effect/tsgo": "^0.78.0",
     "@effect/vitest": "4.2.1",
     "@total-typescript/tsconfig": "^1.0.4",
     "@types/node": "^26.5.1",
     "lefthook": "^2.3.3",
-    "oxfmt": "^0.67.0",
+    "oxfmt": "^0.83.0",
     "oxlint": "^1.82.0",
-    "typescript": "^5.9.3",
+    "typescript": "^7.0.2",
     "varlock": "^1.19.0",
     "vitest": "^5.0.0"
   },
   "engines": {
     "node": ">=26"
   },
-  "packageManager": "pnpm@10.12.1"
+  "packageManager": "pnpm@12.29.0"
 }

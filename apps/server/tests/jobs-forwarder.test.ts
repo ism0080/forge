@@ -5,7 +5,7 @@ import { JobDefinitionSchema } from "@ism0080/forge-core";
 import { WebhookConfigService } from "@ism0080/forge-runtime";
 import { JobForwarderService, JobForwarderWebhookLayer } from "@ism0080/forge-runtime";
 
-const job = Schema.decodeUnknownSync(JobDefinitionSchema)({
+const job = Schema.decodeSync(JobDefinitionSchema)({
   id: "job-1",
   siteId: "site-1",
   name: "cleanup",

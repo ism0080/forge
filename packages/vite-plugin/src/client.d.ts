@@ -6,3 +6,5 @@ declare module "virtual:forge" {
   export const spa: boolean;
   export const entry: string;
 }
+
+declare module "*.css" {}

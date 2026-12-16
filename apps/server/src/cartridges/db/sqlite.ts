@@ -54,7 +54,7 @@ const DocumentRowSchema = Schema.Struct({
   collection: Schema.String,
   id: Schema.String,
   data: Schema.String,
-  version: Schema.Number,
+  version: Schema.Finite,
   created_at: Schema.String,
   updated_at: Schema.String,
 });
@@ -274,11 +274,8 @@ const make = Effect.gen(function* () {
     row: DocumentRow,
   ): Effect.Effect<DbDocument, DbOperationError> =>
     Effect.gen(function* () {
-      const data = yield* Effect.try({
-        try: () => Schema.decodeUnknownSync(DbDocumentDataFromJson)(row.data),
-        catch: (cause) => new DbOperationError({ operation: "parseDocument", cause }),
-      });
-      return yield* Schema.decodeUnknownEffect(DbDocumentSchema)({
+      const data = yield* Schema.decodeEffect(DbDocumentDataFromJson)(row.data);
+      return yield* Schema.decodeEffect(DbDocumentSchema)({
         id: row.id,
         siteId,
         collection,
@@ -286,10 +283,10 @@ const make = Effect.gen(function* () {
         version: row.version,
         createdAt: row.created_at,
         updatedAt: row.updated_at,
-      }).pipe(
-        Effect.mapError((cause) => new DbOperationError({ operation: "parseDocument", cause })),
-      );
-    });
+      });
+    }).pipe(
+      Effect.mapError((cause) => new DbOperationError({ operation: "parseDocument", cause })),
+    );
 
   const createDocument = Effect.fn("Database.createDocument")(
     (

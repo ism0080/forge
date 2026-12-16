@@ -2,7 +2,15 @@ packages:
   - apps/*
   - packages/*
 
-onlyBuiltDependencies:
-  - esbuild
-  - lefthook
-  - workerd
+allowBuilds:
+  esbuild: true
+  lefthook: true
+  workerd: true
+
+permissions:
+  "@tanstack/react-router":
+    skills: true
+  "@tanstack/router-plugin":
+    skills: true
+  varlock:
+    skills: true

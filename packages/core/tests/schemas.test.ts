@@ -11,7 +11,7 @@ import {
 
 describe("ForgeConfigSchema", () => {
   it("decodes a valid config", () => {
-    const config = Schema.decodeUnknownSync(ForgeConfigSchema)({
+    const config = Schema.decodeSync(ForgeConfigSchema)({
       siteId: "demo",
       entry: ".",
       apiBaseUrl: "https://example.com",
@@ -23,7 +23,7 @@ describe("ForgeConfigSchema", () => {
   });
 
   it("brands siteId as SiteId", () => {
-    const config = Schema.decodeUnknownSync(ForgeConfigSchema)({
+    const config = Schema.decodeSync(ForgeConfigSchema)({
       siteId: "demo",
       entry: ".",
       apiBaseUrl: "https://example.com",
@@ -33,7 +33,7 @@ describe("ForgeConfigSchema", () => {
   });
 
   it("decodes an optional Drizzle migration directory", () => {
-    const config = Schema.decodeUnknownSync(ForgeConfigSchema)({
+    const config = Schema.decodeSync(ForgeConfigSchema)({
       siteId: "demo",
       entry: "dist",
       apiBaseUrl: "https://example.com",
@@ -62,14 +62,14 @@ describe("ForgeConfigFromJson", () => {
       spa: false,
     });
 
-    const config = Schema.decodeUnknownSync(ForgeConfigFromJson)(json);
+    const config = Schema.decodeSync(ForgeConfigFromJson)(json);
 
     expect(config.siteId).toBe("demo");
     expect(config.spa).toBe(false);
   });
 
   it("rejects malformed JSON", () => {
-    expect(() => Schema.decodeUnknownSync(ForgeConfigFromJson)("not json")).toThrow();
+    expect(() => Schema.decodeSync(ForgeConfigFromJson)("not json")).toThrow();
   });
 });
 
@@ -85,30 +85,28 @@ describe("DbDocumentSchema", () => {
   };
 
   it("decodes a valid document", () => {
-    const document = Schema.decodeUnknownSync(DbDocumentSchema)(valid);
+    const document = Schema.decodeSync(DbDocumentSchema)(valid);
     expect(document.id).toBe("doc-1");
     expect(document.data).toEqual({ title: "Hello" });
   });
 
   it("round-trips through JSON", () => {
-    const json = Schema.encodeSync(DbDocumentFromJson)(
-      Schema.decodeUnknownSync(DbDocumentSchema)(valid),
-    );
-    const document = Schema.decodeUnknownSync(DbDocumentFromJson)(json);
+    const json = Schema.encodeSync(DbDocumentFromJson)(Schema.decodeSync(DbDocumentSchema)(valid));
+    const document = Schema.decodeSync(DbDocumentFromJson)(json);
     expect(document.siteId).toBe("site-a");
   });
 
   it("brands document ids", () => {
-    const document = Schema.decodeUnknownSync(DbDocumentSchema)(valid);
+    const document = Schema.decodeSync(DbDocumentSchema)(valid);
     const id: DocumentId = document.id;
     expect(id).toBe("doc-1");
   });
 });
 
 describe("DbDocument decode effect", () => {
-  it("decodes via an Effect", () =>
+  it.effect("decodes via an Effect", () =>
     Effect.gen(function* () {
-      const document = yield* Schema.decodeUnknownEffect(DbDocumentSchema)({
+      const document = yield* Schema.decodeEffect(DbDocumentSchema)({
         id: DocumentId.make("doc-1"),
         siteId: SiteId.make("site-a"),
         collection: "posts",
@@ -118,5 +116,6 @@ describe("DbDocument decode effect", () => {
         updatedAt: "2026-01-01T00:00:00.000Z",
       });
       expect(document.id).toBe("doc-1");
-    }));
+    }),
+  );
 });

@@ -20,9 +20,9 @@ export type {
 
 const PackageJsonSchema = Schema.Struct({ version: Schema.String });
 
-const { version: SERVER_VERSION } = Schema.decodeUnknownSync(
-  Schema.fromJsonString(PackageJsonSchema),
-)(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
+const { version: SERVER_VERSION } = Schema.decodeSync(Schema.fromJsonString(PackageJsonSchema))(
+  readFileSync(new URL("../package.json", import.meta.url), "utf8"),
+);
 
 const encodeJsonValue = Schema.encodeSync(Schema.fromJsonString(Schema.Json));
 

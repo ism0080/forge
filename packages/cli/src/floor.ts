@@ -161,9 +161,9 @@ const packageJson = (siteId: string, forgeVersion: string): string => `{
     "@ism0080/oxlint-plugin-forge": "^${forgeVersion}",
     "@total-typescript/tsconfig": "^1.0.4",
     "lefthook": "^2.3.3",
-    "oxfmt": "^0.67.0",
+    "oxfmt": "^0.83.0",
     "oxlint": "^1.82.0",
-    "typescript": "^5.9.3",
+    "typescript": "^7.0.2",
     "vite": "^8.0.0"
   }
 }

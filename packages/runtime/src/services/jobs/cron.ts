@@ -1,9 +1,12 @@
 import { Effect, Schema } from "effect";
 
-export class CronError extends Schema.TaggedError<CronError>()("CronError", {
-  expression: Schema.String,
-  message: Schema.String,
-}) {}
+export class CronError extends Schema.TaggedError<CronError, { readonly brand: unique symbol }>()(
+  "CronError",
+  {
+    expression: Schema.String,
+    message: Schema.String,
+  },
+) {}
 
 export interface CronSchedule {
   readonly minutes: ReadonlySet<number>;

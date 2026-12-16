@@ -53,13 +53,13 @@ const JobRowSchema = Schema.Struct({
   name: Schema.String,
   schedule: Schema.String,
   payload: Schema.NullOr(Schema.String),
-  enabled: Schema.Number,
-  next_run_at: Schema.Number,
-  last_run_at: Schema.NullOr(Schema.Number),
+  enabled: Schema.Finite,
+  next_run_at: Schema.Finite,
+  last_run_at: Schema.NullOr(Schema.Finite),
   last_status: Schema.NullOr(Schema.String),
   last_error: Schema.NullOr(Schema.String),
-  run_count: Schema.Number,
-  version: Schema.Number,
+  run_count: Schema.Finite,
+  version: Schema.Finite,
   created_at: Schema.String,
   updated_at: Schema.String,
 });
@@ -148,10 +148,11 @@ const make = Effect.gen(function* () {
       const payload =
         row.payload === null
           ? undefined
-          : yield* Effect.try({
-              try: () => Schema.decodeUnknownSync(JobPayloadFromJson)(row.payload),
-              catch: (cause) => new DbOperationError({ operation: "parseJobPayload", cause }),
-            });
+          : yield* Schema.decodeEffect(JobPayloadFromJson)(row.payload).pipe(
+              Effect.mapError(
+                (cause) => new DbOperationError({ operation: "parseJobPayload", cause }),
+              ),
+            );
       const definition: Mutable<JobDefinitionInput> = {
         id: row.id,
         siteId: row.site_id,

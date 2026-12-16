@@ -17,7 +17,7 @@ const siteBasePath = (siteId: string): string => `/s/${siteId}/`;
 const readSiteId = (configPath: string): string | undefined => {
   try {
     const raw = readFileSync(configPath, "utf8");
-    return Schema.decodeUnknownSync(ForgeConfigFromJson)(raw).siteId;
+    return Schema.decodeSync(ForgeConfigFromJson)(raw).siteId;
   } catch {
     return undefined;
   }
@@ -54,7 +54,7 @@ export const forgePlugin = (options: ForgeVitePluginOptions = {}): Plugin => {
 
       let config: ForgeConfig;
       try {
-        config = Schema.decodeUnknownSync(ForgeConfigFromJson)(raw);
+        config = Schema.decodeSync(ForgeConfigFromJson)(raw);
       } catch (error) {
         this.error(
           `Invalid forge config at ${configPath}: ${error instanceof Error ? error.message : String(error)}`,

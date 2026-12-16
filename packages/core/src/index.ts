@@ -104,7 +104,7 @@ export const DbDocumentSchema = Schema.Struct({
   siteId: SiteId,
   collection: CollectionId,
   data: DbDocumentDataSchema,
-  version: Schema.Number,
+  version: Schema.Finite,
   createdAt: Schema.String,
   updatedAt: Schema.String,
 });
@@ -126,14 +126,14 @@ export type DbCreateRequest = Schema.Schema.Type<typeof DbCreateRequestSchema>;
 
 export const DbUpdateInputSchema = Schema.Struct({
   data: DbDocumentDataSchema,
-  expectedVersion: Schema.optional(Schema.Number),
+  expectedVersion: Schema.optional(Schema.Finite),
 });
 export type DbUpdateInput = Schema.Schema.Type<typeof DbUpdateInputSchema>;
 
 export const DbUpdateRequestSchema = Schema.Struct({
   siteId: SiteId,
   data: DbDocumentDataSchema,
-  expectedVersion: Schema.optional(Schema.Number),
+  expectedVersion: Schema.optional(Schema.Finite),
 });
 export type DbUpdateRequest = Schema.Schema.Type<typeof DbUpdateRequestSchema>;
 
@@ -158,7 +158,7 @@ export const DbDeleteResponseSchema = Schema.Struct({
 export type DbDeleteResponse = Schema.Schema.Type<typeof DbDeleteResponseSchema>;
 
 export const DbDeleteInputSchema = Schema.Struct({
-  expectedVersion: Schema.optional(Schema.Number),
+  expectedVersion: Schema.optional(Schema.Finite),
 });
 export type DbDeleteInput = Schema.Schema.Type<typeof DbDeleteInputSchema>;
 
@@ -170,13 +170,13 @@ export type DbSortDir = Schema.Schema.Type<typeof DbSortDirSchema>;
 
 export const DbDeleteRequestSchema = Schema.Struct({
   siteId: SiteId,
-  expectedVersion: Schema.optional(Schema.Number),
+  expectedVersion: Schema.optional(Schema.Finite),
 });
 export type DbDeleteRequest = Schema.Schema.Type<typeof DbDeleteRequestSchema>;
 
 export const DbListQuerySchema = Schema.Struct({
   siteId: SiteId,
-  limit: Schema.optional(Schema.NumberFromString),
+  limit: Schema.optional(Schema.FiniteFromString),
   cursor: Schema.optional(Schema.String),
   whereField: Schema.optional(Schema.String),
   whereValue: Schema.optional(Schema.String),
@@ -211,7 +211,7 @@ export type SchemaRowChangeEvent = Schema.Schema.Type<typeof SchemaRowChangeEven
 
 export const SchemaListQuerySchema = Schema.Struct({
   siteId: SiteId,
-  limit: Schema.optional(Schema.NumberFromString),
+  limit: Schema.optional(Schema.FiniteFromString),
   cursor: Schema.optional(Schema.String),
   sortDir: Schema.optional(DbSortDirSchema),
 });
@@ -243,8 +243,8 @@ export const JobDefinitionSchema = Schema.Struct({
   lastRunAt: Schema.optional(Schema.String),
   lastStatus: Schema.optional(JobStatusSchema),
   lastError: Schema.optional(Schema.String),
-  runCount: Schema.Number,
-  version: Schema.Number,
+  runCount: Schema.Finite,
+  version: Schema.Finite,
   createdAt: Schema.String,
   updatedAt: Schema.String,
 });
@@ -280,7 +280,7 @@ export const JobUpdateRequestSchema = Schema.Struct({
   schedule: Schema.optional(Schema.NonEmptyString),
   payload: Schema.optional(Schema.Json),
   enabled: Schema.optional(Schema.Boolean),
-  expectedVersion: Schema.optional(Schema.Number),
+  expectedVersion: Schema.optional(Schema.Finite),
 });
 export type JobUpdateRequest = Schema.Schema.Type<typeof JobUpdateRequestSchema>;
 
@@ -293,7 +293,7 @@ export type WebhookSendInput = Schema.Schema.Type<typeof WebhookSendInputSchema>
 
 export const WebhookSendSuccessResponseSchema = Schema.Struct({
   forwarded: Schema.Literal(true),
-  externalStatus: Schema.Number,
+  externalStatus: Schema.Finite,
   externalBody: Schema.Json,
 });
 export type WebhookSendSuccessResponse = Schema.Schema.Type<
@@ -306,7 +306,10 @@ export const WebhookSendErrorResponseSchema = Schema.Struct({
 });
 export type WebhookSendErrorResponse = Schema.Schema.Type<typeof WebhookSendErrorResponseSchema>;
 
-export class DocumentNotFoundError extends Schema.TaggedError<DocumentNotFoundError>()(
+export class DocumentNotFoundError extends Schema.TaggedError<
+  DocumentNotFoundError,
+  { readonly brand: unique symbol }
+>()(
   "DocumentNotFoundError",
   {
     siteId: SiteId,
@@ -316,98 +319,113 @@ export class DocumentNotFoundError extends Schema.TaggedError<DocumentNotFoundEr
   { httpApiStatus: 404 },
 ) {}
 
-export class VersionConflictError extends Schema.TaggedError<VersionConflictError>()(
+export class VersionConflictError extends Schema.TaggedError<
+  VersionConflictError,
+  { readonly brand: unique symbol }
+>()(
   "VersionConflictError",
   {
     id: DocumentId,
-    expectedVersion: Schema.Number,
-    actualVersion: Schema.Number,
+    expectedVersion: Schema.Finite,
+    actualVersion: Schema.Finite,
   },
   { httpApiStatus: 409 },
 ) {}
 
-export class StorageError extends Schema.TaggedError<StorageError>()("StorageError", {
+export class StorageError extends Schema.TaggedError<
+  StorageError,
+  { readonly brand: unique symbol }
+>()("StorageError", {
   operation: Schema.String,
   bucket: Schema.String,
   key: Schema.String,
   cause: Schema.Defect(),
 }) {}
 
-export class StorageNotFoundError extends Schema.TaggedError<StorageNotFoundError>()(
-  "StorageNotFoundError",
-  {
-    bucket: Schema.String,
-    key: Schema.String,
-  },
-) {}
+export class StorageNotFoundError extends Schema.TaggedError<
+  StorageNotFoundError,
+  { readonly brand: unique symbol }
+>()("StorageNotFoundError", {
+  bucket: Schema.String,
+  key: Schema.String,
+}) {}
 
-export class DbOperationError extends Schema.TaggedError<DbOperationError>()("DbOperationError", {
+export class DbOperationError extends Schema.TaggedError<
+  DbOperationError,
+  { readonly brand: unique symbol }
+>()("DbOperationError", {
   operation: Schema.String,
   cause: Schema.Defect(),
 }) {}
 
-export class InternalError extends Schema.TaggedError<InternalError>()(
-  "InternalError",
-  { message: Schema.String },
-  { httpApiStatus: 500 },
-) {}
+export class InternalError extends Schema.TaggedError<
+  InternalError,
+  { readonly brand: unique symbol }
+>()("InternalError", { message: Schema.String }, { httpApiStatus: 500 }) {}
 
-export class JobNotFoundError extends Schema.TaggedError<JobNotFoundError>()(
-  "JobNotFoundError",
-  { siteId: SiteId, id: DocumentId },
-  { httpApiStatus: 404 },
-) {}
+export class JobNotFoundError extends Schema.TaggedError<
+  JobNotFoundError,
+  { readonly brand: unique symbol }
+>()("JobNotFoundError", { siteId: SiteId, id: DocumentId }, { httpApiStatus: 404 }) {}
 
-export class JobConflictError extends Schema.TaggedError<JobConflictError>()(
+export class JobConflictError extends Schema.TaggedError<
+  JobConflictError,
+  { readonly brand: unique symbol }
+>()(
   "JobConflictError",
-  { id: DocumentId, expectedVersion: Schema.Number, actualVersion: Schema.Number },
+  { id: DocumentId, expectedVersion: Schema.Finite, actualVersion: Schema.Finite },
   { httpApiStatus: 409 },
 ) {}
 
-export class JobInvalidInputError extends Schema.TaggedError<JobInvalidInputError>()(
-  "JobInvalidInputError",
-  { message: Schema.String },
-  { httpApiStatus: 400 },
-) {}
+export class JobInvalidInputError extends Schema.TaggedError<
+  JobInvalidInputError,
+  { readonly brand: unique symbol }
+>()("JobInvalidInputError", { message: Schema.String }, { httpApiStatus: 400 }) {}
 
-export class SchemaRowNotFoundError extends Schema.TaggedError<SchemaRowNotFoundError>()(
+export class SchemaRowNotFoundError extends Schema.TaggedError<
+  SchemaRowNotFoundError,
+  { readonly brand: unique symbol }
+>()(
   "SchemaRowNotFoundError",
   { siteId: SiteId, table: Schema.String, id: Schema.String },
   { httpApiStatus: 404 },
 ) {}
 
-export class SchemaRowConflictError extends Schema.TaggedError<SchemaRowConflictError>()(
+export class SchemaRowConflictError extends Schema.TaggedError<
+  SchemaRowConflictError,
+  { readonly brand: unique symbol }
+>()(
   "SchemaRowConflictError",
   {
     table: Schema.String,
     id: Schema.String,
-    expectedVersion: Schema.Number,
-    actualVersion: Schema.Number,
+    expectedVersion: Schema.Finite,
+    actualVersion: Schema.Finite,
   },
   { httpApiStatus: 409 },
 ) {}
 
-export class SchemaMigrationError extends Schema.TaggedError<SchemaMigrationError>()(
-  "SchemaMigrationError",
-  { message: Schema.String },
-  { httpApiStatus: 400 },
-) {}
+export class SchemaMigrationError extends Schema.TaggedError<
+  SchemaMigrationError,
+  { readonly brand: unique symbol }
+>()("SchemaMigrationError", { message: Schema.String }, { httpApiStatus: 400 }) {}
 
-export class SchemaInvalidInputError extends Schema.TaggedError<SchemaInvalidInputError>()(
-  "SchemaInvalidInputError",
-  { message: Schema.String },
-  { httpApiStatus: 400 },
-) {}
+export class SchemaInvalidInputError extends Schema.TaggedError<
+  SchemaInvalidInputError,
+  { readonly brand: unique symbol }
+>()("SchemaInvalidInputError", { message: Schema.String }, { httpApiStatus: 400 }) {}
 
-export class SiteNotFoundError extends Schema.TaggedError<SiteNotFoundError>()(
-  "SiteNotFoundError",
-  {},
-  { httpApiStatus: 404 },
-) {}
+export class SiteNotFoundError extends Schema.TaggedError<
+  SiteNotFoundError,
+  { readonly brand: unique symbol }
+>()("SiteNotFoundError", {}, { httpApiStatus: 404 }) {}
 
-export class UploadTooLargeError extends Schema.TaggedError<UploadTooLargeError>()(
+export class UploadTooLargeError extends Schema.TaggedError<
+  UploadTooLargeError,
+  { readonly brand: unique symbol }
+>()(
   "UploadTooLargeError",
-  { maxBytes: Schema.Number, actualBytes: Schema.Number },
+  { maxBytes: Schema.Finite, actualBytes: Schema.Finite },
   { httpApiStatus: 413 },
 ) {}
 
@@ -418,10 +436,13 @@ export const DbError = Schema.Union([
 ]);
 export type DbError = Schema.Schema.Type<typeof DbError>;
 
-export class CliError extends Schema.TaggedError<CliError>()("CliError", {
-  message: Schema.String,
-  cause: Schema.optional(Schema.Defect()),
-}) {
+export class CliError extends Schema.TaggedError<CliError, { readonly brand: unique symbol }>()(
+  "CliError",
+  {
+    message: Schema.String,
+    cause: Schema.optional(Schema.Defect()),
+  },
+) {
   override toString(): string {
     return this.message;
   }

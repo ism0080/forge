@@ -1,6 +1,6 @@
 {
   "name": "@ism0080/oxlint-plugin-forge",
-  "version": "0.3.6",
+  "version": "0.3.7",
   "files": [
     "dist/**/*.js",
     "dist/**/*.d.ts",
@@ -35,7 +35,8 @@
     "@oxlint/plugins": "^1.82.0"
   },
   "devDependencies": {
-    "typescript": "^5.9.3",
+    "@types/node": "^26.5.1",
+    "typescript": "^7.0.2",
     "vitest": "^5.0.0"
   },
   "peerDependencies": {

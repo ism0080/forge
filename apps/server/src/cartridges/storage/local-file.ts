@@ -65,10 +65,8 @@ const make = Effect.gen(function* () {
 
         if (contentType) {
           const metadataPath = `${fullPath}.meta.json`;
-          yield* fs.writeFileString(
-            metadataPath,
-            Schema.encodeSync(StorageMetadataFromJson)({ contentType }),
-          );
+          const metadata = yield* Schema.encodeEffect(StorageMetadataFromJson)({ contentType });
+          yield* fs.writeFileString(metadataPath, metadata);
         }
       }).pipe(Effect.mapError(toStorageError("putObject", bucket, key))),
   );

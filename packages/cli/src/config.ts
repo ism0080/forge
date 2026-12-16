@@ -18,7 +18,7 @@ export const readForgeConfig = (cwd: string = process.cwd()) =>
     const raw = yield* fs
       .readFileString(`${cwd}/forge.json`)
       .pipe(Effect.mapError(cliError("Unable to read forge.json")));
-    return yield* Schema.decodeUnknownEffect(ForgeConfigFromJson)(raw).pipe(
+    return yield* Schema.decodeEffect(ForgeConfigFromJson)(raw).pipe(
       Effect.mapError(cliError("Invalid forge.json")),
     );
   });
@@ -46,7 +46,7 @@ export const makeClient = (config: ForgeConfig) =>
   });
 
 export const readCliVersion = (): string => {
-  const { version } = Schema.decodeUnknownSync(
+  const { version } = Schema.decodeSync(
     Schema.fromJsonString(Schema.Struct({ version: Schema.String })),
   )(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
   return version;

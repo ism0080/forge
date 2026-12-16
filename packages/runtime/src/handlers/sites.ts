@@ -114,7 +114,7 @@ export const SitesHandler = HttpApiBuilder.group(Api, "server.sites", (handlers)
       lookup: (siteId: string) =>
         Effect.gen(function* () {
           const data = yield* storage.getObject(siteBucket, `sites/${siteId}/forge.json`);
-          const config = yield* Schema.decodeUnknownEffect(SiteConfigFromJson)(
+          const config = yield* Schema.decodeEffect(SiteConfigFromJson)(
             new TextDecoder().decode(data),
           );
           return config.spa === true;

@@ -73,7 +73,9 @@ export const deployCommand = Command.make(
       yield* Effect.log(`uploaded ${rel}`);
     }
 
-    const siteConfig = Schema.encodeSync(SiteSpaConfigFromJson)({ spa: config.spa ?? true });
+    const siteConfig = yield* Schema.encodeEffect(SiteSpaConfigFromJson)({
+      spa: config.spa ?? true,
+    });
     yield* Effect.tryPromise({
       try: () =>
         client.upload({

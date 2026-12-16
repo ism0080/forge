@@ -270,10 +270,11 @@ describe("SchemaService rows", () => {
     withSchema(
       Effect.gen(function* () {
         const schema = yield* SchemaService;
+        const profile = yield* Schema.encodeEffect(ProfileFromJson)({ role: "admin" });
         const inserted = yield* schema.insertRow(siteId, "users", {
           name: "Amy",
           active: 1,
-          profile: Schema.encodeSync(ProfileFromJson)({ role: "admin" }),
+          profile,
         });
         expect(inserted.version).toBe(1);
         expect(inserted.active).toBe(1);

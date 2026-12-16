@@ -45,7 +45,7 @@ export const JobsGroup = HttpApiGroup.make("server.jobs").add(
     params: Schema.Struct({ id: DocumentId }),
     query: Schema.Struct({
       siteId: SiteId,
-      expectedVersion: Schema.optional(Schema.Number),
+      expectedVersion: Schema.optional(Schema.Finite),
     }),
   }),
   HttpApiEndpoint.post("jobs.run", "/api/jobs/:id/run", {

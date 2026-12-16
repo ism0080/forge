@@ -61,13 +61,12 @@ export const WebhookGatewayHandler = HttpApiBuilder.group(
             Effect.withSpan("Webhook.forward"),
           );
 
-          return Effect.matchEffect(program, {
-            onSuccess: (result) => Effect.succeed(result),
-            onFailure: (error) =>
-              Effect.fail({
-                forwarded: false as const,
-                error: error instanceof Error ? error.message : String(error),
-              }),
+          return Effect.mapBoth(program, {
+            onSuccess: (result) => result,
+            onFailure: (error) => ({
+              forwarded: false as const,
+              error: error instanceof Error ? error.message : String(error),
+            }),
           });
         }),
       );

@@ -4,7 +4,7 @@ import { ForgeConfigFromJson, ForgeConfigSchema, SiteId } from "../src/index.js"
 
 describe("ForgeConfigSchema cloud block", () => {
   it("decodes configs without a cloud block", () => {
-    const config = Schema.decodeUnknownSync(ForgeConfigSchema)({
+    const config = Schema.decodeSync(ForgeConfigSchema)({
       siteId: "demo",
       entry: ".",
       apiBaseUrl: "https://example.com",
@@ -16,7 +16,7 @@ describe("ForgeConfigSchema cloud block", () => {
   });
 
   it("decodes a full cloud block", () => {
-    const config = Schema.decodeUnknownSync(ForgeConfigSchema)({
+    const config = Schema.decodeSync(ForgeConfigSchema)({
       siteId: "demo",
       entry: "dist",
       apiBaseUrl: "https://example.com",
@@ -43,7 +43,7 @@ describe("ForgeConfigSchema cloud block", () => {
   });
 
   it("decodes a partial cloud block", () => {
-    const config = Schema.decodeUnknownSync(ForgeConfigSchema)({
+    const config = Schema.decodeSync(ForgeConfigSchema)({
       siteId: "demo",
       entry: ".",
       apiBaseUrl: "https://example.com",
@@ -68,7 +68,7 @@ describe("ForgeConfigSchema cloud block", () => {
       },
     });
 
-    const decoded = Schema.decodeUnknownSync(ForgeConfigFromJson)(encoded);
+    const decoded = Schema.decodeSync(ForgeConfigFromJson)(encoded);
 
     expect(decoded.cloud?.stack).toBe("alchemy.run.ts");
     expect(decoded.cloud?.stage).toBe("staging");

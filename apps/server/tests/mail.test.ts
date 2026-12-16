@@ -42,11 +42,9 @@ describe("mail", () => {
       expect(error.operation).toBe("send");
       expect(error.cause).toBeInstanceOf(Error);
     }).pipe(
-      Effect.provide(
-        Layer.succeed(MailService, {
-          send: () => Effect.fail(new MailError({ operation: "send", cause: new Error("boom") })),
-        }),
-      ),
+      Effect.provideService(MailService, {
+        send: () => Effect.fail(new MailError({ operation: "send", cause: new Error("boom") })),
+      }),
     ),
   );
 

@@ -66,7 +66,11 @@ const loadVirtual = (plugin: ForgePlugin): string | null => {
   }
   const handler = "handler" in hook ? hook.handler : hook;
   // SAFETY: the forge load hook only reads `this.error`, which hookContext supplies.
-  const result = handler.call(hookContext as ThisParameterType<LoadHook>, "\0virtual:forge");
+  const result = handler.call(hookContext as ThisParameterType<LoadHook>, "\0virtual:forge", {
+    rawId: "\0virtual:forge",
+    attributes: {},
+    phase: "evaluation",
+  });
   if (!Predicate.isString(result)) {
     throw new Error("forge load hook did not return a module source");
   }

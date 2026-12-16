@@ -1,6 +1,7 @@
 import { spawnSync } from "node:child_process";
 import {
   cpSync,
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -18,7 +19,7 @@ const repoRoot = resolve(canaryDirectory, "..", "..");
 const fixturesDirectory = join(canaryDirectory, "fixtures");
 const tsconfigFixturePath = join(canaryDirectory, "tsconfig.fixture.json");
 const tsconfigBasePath = join(repoRoot, "tsconfig.base.json");
-const tscPath = join(repoRoot, "node_modules", "typescript", "lib", "_tsc.js");
+const tscPath = join(repoRoot, "node_modules", "typescript", "lib", "tsc.js");
 const EFFECT_LANGUAGE_SERVICE = "@effect/language-service";
 
 const fail = (message) => {
@@ -53,16 +54,9 @@ let tempDirectory;
 let exitCode = 0;
 
 try {
-  let tscSource;
-  try {
-    tscSource = readFileSync(tscPath, "utf8");
-  } catch (error) {
-    fail(`could not read TypeScript compiler at ${tscPath}: ${error.message}`);
-  }
-
-  if (!tscSource.includes("floatingEffect") || !tscSource.includes("runEffectInsideEffect")) {
+  if (!existsSync(tscPath)) {
     fail(
-      `TypeScript at ${tscPath} is not patched with Effect diagnostics. Run \`pnpm prepare\` to apply \`effect-language-service patch\`.`,
+      `could not find the TypeScript compiler launcher at ${tscPath}. Run \`pnpm install\` to restore TypeScript.`,
     );
   }
 
@@ -137,11 +131,15 @@ try {
 
     if (testCase.shouldFail) {
       if (result.status === 0) {
-        fail(`${testCase.name}: expected tsc to fail, but it exited successfully.\n${output}`);
+        fail(
+          `${testCase.name}: expected tsc to fail, but it exited successfully. ` +
+            `If the compiler is not patched, run \`pnpm prepare\` to apply \`effect-tsgo patch\`.\n${output}`,
+        );
       }
       if (!output.includes(testCase.expectedDiagnostic)) {
         fail(
-          `${testCase.name}: expected diagnostic "${testCase.expectedDiagnostic}" was not reported.\n${output}`,
+          `${testCase.name}: expected diagnostic "${testCase.expectedDiagnostic}" was not reported. ` +
+            `If the compiler is not patched, run \`pnpm prepare\` to apply \`effect-tsgo patch\`.\n${output}`,
         );
       }
     } else if (result.status !== 0) {

@@ -83,7 +83,7 @@ const DocumentRowSchema = Schema.Struct({
   collection: Schema.String,
   id: Schema.String,
   data: Schema.String,
-  version: Schema.Number,
+  version: Schema.Finite,
   created_at: Schema.String,
   updated_at: Schema.String,
 });
@@ -210,11 +210,8 @@ const parseDocumentRow = (
   row: DocumentRow,
 ): Effect.Effect<DbDocument, DbOperationError> =>
   Effect.gen(function* () {
-    const data = yield* Effect.try({
-      try: () => Schema.decodeUnknownSync(DbDocumentDataFromJson)(row.data),
-      catch: (cause) => new DbOperationError({ operation: "parseDocument", cause }),
-    });
-    return yield* Schema.decodeUnknownEffect(DbDocumentSchema)({
+    const data = yield* Schema.decodeEffect(DbDocumentDataFromJson)(row.data);
+    return yield* Schema.decodeEffect(DbDocumentSchema)({
       id: row.id,
       siteId,
       collection,
@@ -222,10 +219,8 @@ const parseDocumentRow = (
       version: row.version,
       createdAt: row.created_at,
       updatedAt: row.updated_at,
-    }).pipe(
-      Effect.mapError((cause) => new DbOperationError({ operation: "parseDocument", cause })),
-    );
-  });
+    });
+  }).pipe(Effect.mapError((cause) => new DbOperationError({ operation: "parseDocument", cause })));
 
 const validateTableIdentifier = (table: string): void => {
   if (!SAFE_IDENTIFIER_PATTERN.test(table) || table.startsWith(INTERNAL_TABLE_PREFIX)) {
@@ -275,14 +270,13 @@ const parseListCursor = (
 ): Effect.Effect<{ readonly sql: string; readonly params: ReadonlyArray<string> }> =>
   cursor === undefined
     ? Effect.succeed({ sql: "", params: [] })
-    : Schema.decodeUnknownEffect(ListCursorFromJson)(cursor).pipe(
-        Effect.matchEffect({
-          onFailure: () => Effect.succeed({ sql: "", params: [] }),
-          onSuccess: ({ created, id }) =>
-            Effect.succeed({
-              sql: `AND (${quoteIdentifier(createdColumn)} ${comparator} ? OR (${quoteIdentifier(createdColumn)} = ? AND ${quoteIdentifier("id")} ${comparator} ?))`,
-              params: [created, created, id],
-            }),
+    : Schema.decodeEffect(ListCursorFromJson)(cursor).pipe(
+        Effect.match({
+          onFailure: () => ({ sql: "", params: [] }),
+          onSuccess: ({ created, id }) => ({
+            sql: `AND (${quoteIdentifier(createdColumn)} ${comparator} ? OR (${quoteIdentifier(createdColumn)} = ? AND ${quoteIdentifier("id")} ${comparator} ?))`,
+            params: [created, created, id],
+          }),
         }),
       );
 
@@ -350,7 +344,7 @@ const makeDatabase = (db: D1Database) =>
         if (raw === null) {
           return undefined;
         }
-        return Schema.decodeUnknownSync(DocumentRowSchema)(raw);
+        return Schema.decodeSync(DocumentRowSchema)(raw);
       });
 
     const getDocument = Effect.fn("Database.getDocument")(
@@ -571,7 +565,7 @@ const makeDatabase = (db: D1Database) =>
                 limit + 1,
               )
               .all<DocumentRow>();
-            return Schema.decodeUnknownSync(DocumentRowsSchema)(raw.results);
+            return Schema.decodeSync(DocumentRowsSchema)(raw.results);
           });
 
           const hasMore = rows.length > limit;
@@ -730,7 +724,7 @@ const makeSchema = (db: D1Database) =>
               .prepare(SELECT_MIGRATIONS_SQL)
               .bind(siteId)
               .all<{ readonly id: string; readonly hash: string }>();
-            return Schema.decodeUnknownSync(StoredMigrationsSchema)(result.results);
+            return Schema.decodeSync(StoredMigrationsSchema)(result.results);
           });
 
           for (let index = 0; index < stored.length; index += 1) {
@@ -772,16 +766,15 @@ const makeSchema = (db: D1Database) =>
             }
             return { applied: pending.map((migration) => migration.id) };
           });
-          return yield* applyPending.pipe(
-            Effect.timeout(`${MIGRATION_TIMEOUT_MS} millis`),
-            Effect.catchTag("TimeoutError", () =>
+          return yield* Effect.timeoutOrElse(applyPending, {
+            duration: `${MIGRATION_TIMEOUT_MS} millis`,
+            orElse: () =>
               Effect.fail(
                 new SchemaMigrationError({
                   message: `migration execution exceeded ${MIGRATION_TIMEOUT_MS}ms`,
                 }),
               ),
-            ),
-          );
+          });
         }),
     );
 
@@ -869,11 +862,14 @@ const makeSchema = (db: D1Database) =>
           if (columns.has("updated_at")) values.updated_at = createdAt;
           else if (columns.has("updatedAt")) values.updatedAt = createdAt;
           for (const column of dataColumns) {
-            values[column] = yield* Effect.try({
-              try: () => Schema.decodeUnknownSync(SqliteColumnValueSchema)(data[column]),
-              catch: () =>
-                new SchemaInvalidInputError({ message: INVALID_SQLITE_VALUE_MESSAGE(column) }),
-            });
+            values[column] = yield* Schema.decodeUnknownEffect(SqliteColumnValueSchema)(
+              data[column],
+            ).pipe(
+              Effect.mapError(
+                () =>
+                  new SchemaInvalidInputError({ message: INVALID_SQLITE_VALUE_MESSAGE(column) }),
+              ),
+            );
           }
           const insertColumns = Object.keys(values);
           const sql = `INSERT INTO ${quoteIdentifier(table)} (${insertColumns.map(quoteIdentifier).join(", ")}) VALUES (${insertColumns.map(() => "?").join(", ")})`;
@@ -914,11 +910,12 @@ const makeSchema = (db: D1Database) =>
           });
           const updatedAt = yield* clock.currentTimeMs;
           const values = yield* Effect.forEach(dataColumns, (column) =>
-            Effect.try({
-              try: () => Schema.decodeUnknownSync(SqliteColumnValueSchema)(input.data[column]),
-              catch: () =>
-                new SchemaInvalidInputError({ message: INVALID_SQLITE_VALUE_MESSAGE(column) }),
-            }),
+            Schema.decodeUnknownEffect(SqliteColumnValueSchema)(input.data[column]).pipe(
+              Effect.mapError(
+                () =>
+                  new SchemaInvalidInputError({ message: INVALID_SQLITE_VALUE_MESSAGE(column) }),
+              ),
+            ),
           );
           const existing = yield* selectRow(table, id);
           if (existing === undefined) {
