@@ -12,6 +12,7 @@
     "start": "node dist/main.js"
   },
   "dependencies": {
+    "@distilled.cloud/s3": "1.0.0-rc.23",
     "@effect/platform-node": "4.2.1",
     "@ism0080/forge-core": "workspace:*",
     "@ism0080/forge-runtime": "workspace:*",

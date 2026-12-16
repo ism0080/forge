@@ -1,0 +1,138 @@
+import { describe, expect, it } from "@effect/vitest";
+import { Effect, Layer, Option } from "effect";
+import * as TestClock from "effect/testing/TestClock";
+import { CacheService, InMemoryCacheLayer, rateLimitCartridge } from "../src/cartridges/index.js";
+import { CacheRateLimitLayer, RateLimitService } from "../src/cartridges/rate-limit/index.js";
+import type { CacheApi } from "../src/cartridges/cache/index.js";
+
+interface FakeCacheState {
+  readonly store: Map<string, string>;
+  readonly writes: Array<string>;
+}
+
+const fakeKey = (siteId: string, key: string): string => `${siteId}:${key}`;
+
+const makeFakeCache = (state: FakeCacheState): CacheApi => ({
+  get: (siteId, key): Effect.Effect<Option.Option<string>> =>
+    Effect.sync(() => {
+      const raw = state.store.get(fakeKey(siteId, key));
+      return raw === undefined ? Option.none<string>() : Option.some(raw);
+    }),
+  set: (siteId, key, value): Effect.Effect<void> =>
+    Effect.sync(() => {
+      state.store.set(fakeKey(siteId, key), value);
+      state.writes.push(`${fakeKey(siteId, key)}=${value}`);
+    }),
+  delete: (siteId, key): Effect.Effect<void> =>
+    Effect.sync(() => {
+      state.store.delete(fakeKey(siteId, key));
+    }),
+  invalidateSite: (siteId): Effect.Effect<void> =>
+    Effect.sync(() => {
+      const prefix = `${siteId}:`;
+      for (const key of state.store.keys()) {
+        if (key.startsWith(prefix)) {
+          state.store.delete(key);
+        }
+      }
+    }),
+});
+
+const provideFakeRateLimit = <A, E>(
+  state: FakeCacheState,
+  effect: Effect.Effect<A, E, RateLimitService>,
+): Effect.Effect<A, E> =>
+  effect.pipe(
+    Effect.provide(
+      CacheRateLimitLayer.pipe(Layer.provide(Layer.succeed(CacheService, makeFakeCache(state)))),
+    ),
+  );
+
+describe("rate limit", () => {
+  it.effect("allows requests under the limit and reports remaining", () => {
+    const state: FakeCacheState = { store: new Map(), writes: [] };
+    return provideFakeRateLimit(
+      state,
+      Effect.gen(function* () {
+        const rateLimit = yield* RateLimitService;
+
+        const first = yield* rateLimit.check("site-a", "api", 3, "60 seconds");
+        expect(first.allowed).toBe(true);
+        expect(first.remaining).toBe(2);
+
+        const second = yield* rateLimit.check("site-a", "api", 3, "60 seconds");
+        expect(second.allowed).toBe(true);
+        expect(second.remaining).toBe(1);
+        expect(state.writes).toHaveLength(2);
+      }),
+    );
+  });
+
+  it.effect("denies at the limit without writing an extra counter increment", () => {
+    const state: FakeCacheState = { store: new Map(), writes: [] };
+    return provideFakeRateLimit(
+      state,
+      Effect.gen(function* () {
+        const rateLimit = yield* RateLimitService;
+
+        const first = yield* rateLimit.check("site-a", "api", 2, "60 seconds");
+        expect(first.allowed).toBe(true);
+        const second = yield* rateLimit.check("site-a", "api", 2, "60 seconds");
+        expect(second.allowed).toBe(true);
+
+        const denied = yield* rateLimit.check("site-a", "api", 2, "60 seconds");
+        expect(denied.allowed).toBe(false);
+        expect(denied.remaining).toBe(0);
+        expect(state.writes).toHaveLength(2);
+        expect([...state.store.values()]).toEqual(["2"]);
+      }),
+    );
+  });
+
+  it.effect("reports a retry-after within the current window", () => {
+    const state: FakeCacheState = { store: new Map(), writes: [] };
+    return provideFakeRateLimit(
+      state,
+      Effect.gen(function* () {
+        const rateLimit = yield* RateLimitService;
+        const windowMillis = 60_000;
+
+        const allowed = yield* rateLimit.check("site-a", "api", 1, windowMillis);
+        expect(allowed.allowed).toBe(true);
+
+        yield* TestClock.adjust("15 seconds");
+
+        const denied = yield* rateLimit.check("site-a", "api", 1, windowMillis);
+        expect(denied.allowed).toBe(false);
+        expect(denied.remaining).toBe(0);
+        expect(denied.retryAfterMillis).toBeGreaterThan(0);
+        expect(denied.retryAfterMillis).toBeLessThanOrEqual(windowMillis);
+      }),
+    );
+  });
+
+  it.effect("decrements remaining and denies over the real in-memory cache", () => {
+    const layer = CacheRateLimitLayer.pipe(Layer.provide(InMemoryCacheLayer));
+    return Effect.gen(function* () {
+      const rateLimit = yield* RateLimitService;
+
+      const first = yield* rateLimit.check("site-a", "api", 2, "60 seconds");
+      expect(first.allowed).toBe(true);
+      expect(first.remaining).toBe(1);
+
+      const second = yield* rateLimit.check("site-a", "api", 2, "60 seconds");
+      expect(second.allowed).toBe(true);
+      expect(second.remaining).toBe(0);
+
+      const third = yield* rateLimit.check("site-a", "api", 2, "60 seconds");
+      expect(third.allowed).toBe(false);
+      expect(third.remaining).toBe(0);
+    }).pipe(Effect.provide(layer));
+  });
+
+  it.effect("exposes the rate-limit cartridge under its expected name", () =>
+    Effect.sync(() => {
+      expect(rateLimitCartridge.name).toBe("rate-limit");
+    }),
+  );
+});

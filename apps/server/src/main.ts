@@ -1,46 +1,32 @@
 import "varlock/auto-load";
 import { createServer } from "node:http";
 import { NodeHttpServer, NodeRuntime } from "@effect/platform-node";
-import * as NodeServices from "@effect/platform-node/NodeServices";
 import { Config, Effect, Layer } from "effect";
-import * as ByteSize from "effect/ByteSize";
-import { HttpIncomingMessage, HttpRouter } from "effect/http";
+import { HttpRouter } from "effect/http";
+import { CorsMiddleware, routes, serverConfig } from "@ism0080/forge-runtime";
 import {
-  AppConfigLayer,
-  cartridgeFromLayer,
-  CorsMiddleware,
+  AppConfigCartridge,
+  cacheCartridge,
+  cacheInvalidationTapCartridge,
+  DatabaseCartridge,
   dbEventsCartridge,
   dbEventsConsoleTapCartridge,
-  DEFAULT_UPLOAD_MAX_BYTES,
   jobRunnerCartridge,
+  mailCartridge,
+  NodeServicesCartridge,
   optionalCartridge,
   parseDisabledCartridges,
-  routes,
-  serverConfig,
-} from "@ism0080/forge-runtime";
-import { SchemaServiceLayer } from "./cartridges/db/schema-service.js";
-import { SiteConnectionsLayer } from "./cartridges/db/sqlite-connection.js";
-import { SqliteDatabaseLayer } from "./cartridges/db/sqlite.js";
-import { scheduledJobsCartridge } from "./cartridges/jobs/index.js";
-import { storageCartridge } from "./cartridges/storage/index.js";
-import { webhookGatewayCartridge } from "./cartridges/webhook/index.js";
+  RateLimitConfigLayer,
+  rateLimitCartridge,
+  RequestBodyLimitCartridge,
+  scheduledJobsCartridge,
+  SchemaCartridge,
+  SiteConnectionsCartridge,
+  storageCartridge,
+  webhookGatewayCartridge,
+} from "./cartridges/index.js";
 
 const ServerLive = NodeHttpServer.layerConfig(() => createServer(), serverConfig);
-
-const RequestBodyLimitLive = Layer.effect(
-  HttpIncomingMessage.MaxBodySize,
-  Config.Number("UPLOAD_MAX_BYTES").pipe(
-    Config.withDefault(DEFAULT_UPLOAD_MAX_BYTES),
-    Effect.map((bytes) => ByteSize.bytes(bytes)),
-  ),
-);
-
-const NodeServicesCartridge = cartridgeFromLayer("node-services", NodeServices.layer);
-const SiteConnectionsCartridge = cartridgeFromLayer("site-connections", SiteConnectionsLayer);
-const AppConfigCartridge = cartridgeFromLayer("app-config", AppConfigLayer);
-const RequestBodyLimitCartridge = cartridgeFromLayer("request-body-limit", RequestBodyLimitLive);
-const DatabaseCartridge = cartridgeFromLayer("database", SqliteDatabaseLayer);
-const SchemaCartridge = cartridgeFromLayer("schema", SchemaServiceLayer);
 
 const InfrastructureLayer = Layer.mergeAll(
   SiteConnectionsCartridge.layer,
@@ -59,6 +45,9 @@ const JobsLive = scheduledJobsCartridge.layer.pipe(
 const RequiredServicesLayer = Layer.mergeAll(
   AppConfigCartridge.layer,
   RequestBodyLimitCartridge.layer,
+  cacheCartridge.layer,
+  RateLimitConfigLayer,
+  mailCartridge.layer,
   StorageLive,
   DatabaseLive,
   SchemaLive,
@@ -69,6 +58,8 @@ const RequiredServicesLayer = Layer.mergeAll(
 const OPTIONAL_CARTRIDGE_NAMES: ReadonlySet<string> = new Set([
   dbEventsConsoleTapCartridge.name,
   jobRunnerCartridge.name,
+  cacheInvalidationTapCartridge.name,
+  rateLimitCartridge.name,
 ]);
 
 const OptionalServicesLive = Layer.unwrap(
@@ -93,6 +84,9 @@ const OptionalServicesLive = Layer.unwrap(
         Layer.provide(dbEventsCartridge.layer),
       ),
       optionalCartridge(jobRunnerCartridge, disabled).pipe(Layer.provide(JobsLive)),
+      optionalCartridge(cacheInvalidationTapCartridge, disabled).pipe(
+        Layer.provide(Layer.merge(dbEventsCartridge.layer, cacheCartridge.layer)),
+      ),
     );
   }),
 );
@@ -102,13 +96,25 @@ const ApplicationServicesLive = Layer.merge(
   Layer.merge(RequiredServicesLayer, OptionalServicesLive),
 );
 
-const HttpLive = Layer.merge(
-  HttpRouter.layer,
-  CorsMiddleware.pipe(Layer.provide(HttpRouter.layer)),
+const HttpLive = Layer.unwrap(
+  Effect.gen(function* () {
+    const disabledValue = yield* Config.String("FORGE_DISABLED_CARTRIDGES").pipe(
+      Config.withDefault(""),
+    );
+    const disabled = new Set(parseDisabledCartridges(disabledValue));
+    const middleware = Layer.mergeAll(
+      CorsMiddleware,
+      optionalCartridge(rateLimitCartridge, disabled),
+    );
+    const routerWithMiddleware = middleware.pipe(Layer.provideMerge(HttpRouter.layer));
+    return routerWithMiddleware;
+  }),
 );
 
-const main = HttpRouter.serve(routes).pipe(
-  Layer.provide(Layer.mergeAll(ServerLive, HttpLive, ApplicationServicesLive)),
+const ServedHttpLive = HttpRouter.serve(routes).pipe(
+  Layer.provide(Layer.mergeAll(ServerLive, HttpLive)),
 );
+
+const main = ServedHttpLive.pipe(Layer.provideMerge(ApplicationServicesLive));
 
 Layer.launch(main).pipe(NodeRuntime.runMain);

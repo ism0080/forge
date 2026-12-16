@@ -3,6 +3,7 @@ import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 import { StorageError, StorageNotFoundError } from "@ism0080/forge-core";
 import { type StorageApi, StorageService } from "@ism0080/forge-runtime";
+import { cleanKey } from "./keys.js";
 
 export interface LocalFileStorageConfig {
   readonly storageRoot: string;
@@ -23,13 +24,6 @@ const LocalFileStorageConfigLayer = Layer.effect(
     };
   }),
 );
-
-const cleanKey = (key: string): string =>
-  key
-    .replaceAll("\\", "/")
-    .split("/")
-    .filter((segment) => segment.length > 0 && segment !== "." && segment !== "..")
-    .join("/");
 
 const StorageMetadataFromJson = Schema.fromJsonString(
   Schema.Struct({ contentType: Schema.String }),
