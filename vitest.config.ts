@@ -13,6 +13,9 @@ export default defineConfig({
       "@ism0080/forge-core": fileURLToPath(
         new URL("./packages/core/src/index.ts", import.meta.url),
       ),
+      "@ism0080/forge-runtime": fileURLToPath(
+        new URL("./packages/runtime/src/index.ts", import.meta.url),
+      ),
       "@ism0080/forge-mcp": fileURLToPath(new URL("./packages/mcp/src/index.ts", import.meta.url)),
       "@ism0080/forge-sdk": fileURLToPath(new URL("./packages/sdk/src/index.ts", import.meta.url)),
       "@ism0080/forge-templates": fileURLToPath(
@@ -21,6 +24,6 @@ export default defineConfig({
     },
   },
   test: {
-    include: ["packages/*/tests/**/*.test.ts", "packages/tools/*/tests/**/*.test.ts"],
+    include: ["apps/*/tests/**/*.test.ts", "packages/*/tests/**/*.test.ts"],
   },
 });

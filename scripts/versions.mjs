@@ -31,7 +31,7 @@ const git = (args, { allowFailure = false } = {}) => {
 
 const discoverPackages = () => {
   const packagePaths = [];
-  for (const group of ["packages", "packages/tools"]) {
+  for (const group of ["packages"]) {
     const groupDir = join(repoRoot, group);
     if (!existsSync(groupDir)) {
       continue;

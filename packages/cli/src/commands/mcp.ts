@@ -1,30 +1,11 @@
-import { CliError, ForgeConfigFromJson } from "@ism0080/forge-core";
 import { startForgeMcpStdioServer } from "@ism0080/forge-mcp";
 import * as Effect from "effect/Effect";
-import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
-import * as Schema from "effect/Schema";
 import * as Command from "effect/cli/Command";
 import * as Flag from "effect/cli/Flag";
+import { cliError, readForgeConfig } from "../config.js";
 
 const cwd = process.cwd();
-const configPath = `${cwd}/forge.json`;
-
-const cliError =
-  (message: string) =>
-  (cause: unknown): CliError =>
-    new CliError({ message, cause });
-
-const readConfig = () =>
-  Effect.gen(function* () {
-    const fs = yield* FileSystem.FileSystem;
-    const raw = yield* fs
-      .readFileString(configPath)
-      .pipe(Effect.mapError(cliError("Unable to read forge.json")));
-    return yield* Schema.decodeUnknownEffect(ForgeConfigFromJson)(raw).pipe(
-      Effect.mapError(cliError("Invalid forge.json")),
-    );
-  });
 
 const resolveServerOptions = (flags: {
   readonly baseUrl: Option.Option<string>;
@@ -36,7 +17,7 @@ const resolveServerOptions = (flags: {
     if (baseUrlFlag !== undefined && siteIdFlag !== undefined) {
       return { baseUrl: baseUrlFlag, siteId: siteIdFlag };
     }
-    const config = yield* readConfig();
+    const config = yield* readForgeConfig(cwd);
     return {
       baseUrl: baseUrlFlag ?? config.apiBaseUrl,
       siteId: siteIdFlag ?? config.siteId,

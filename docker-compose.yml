@@ -2,7 +2,7 @@ services:
   api:
     build:
       context: .
-      dockerfile: packages/server/Dockerfile
+      dockerfile: apps/server/Dockerfile
     # Non-secret config lives in .env.schema (baked into the image); this only
     # layers in local overrides/secrets when .env.local exists.
     env_file:

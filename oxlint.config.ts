@@ -1,14 +1,14 @@
 import { defineConfig } from "oxlint";
 
-import { profiles } from "./packages/tools/oxlint/profiles.ts";
+import { profiles } from "./packages/oxlint-plugin/profiles.ts";
 
 export default defineConfig({
   plugins: ["typescript", "unicorn", "oxc"],
-  ignorePatterns: ["node_modules", "dist", "tools"],
+  ignorePatterns: ["node_modules", "dist", "packages/oxlint-plugin"],
   jsPlugins: [
     {
       name: "forge",
-      specifier: "./packages/tools/oxlint/index.ts",
+      specifier: "./packages/oxlint-plugin/index.ts",
     },
   ],
   categories: {
@@ -20,7 +20,7 @@ export default defineConfig({
   },
   overrides: [
     {
-      files: ["packages/tools/oxlint/{rules,shared}/**/*.ts"],
+      files: ["packages/oxlint-plugin/{rules,shared}/**/*.ts"],
       rules: {
         complexity: "off",
       },
@@ -28,22 +28,23 @@ export default defineConfig({
     {
       files: [
         "packages/core/**/*.ts",
-        "packages/server/**/*.ts",
+        "packages/runtime/**/*.ts",
         "packages/cli/**/*.ts",
         "packages/sdk/**/*.ts",
         "packages/mcp/**/*.ts",
-        "packages/cloud/**/*.ts",
+        "apps/server/**/*.ts",
+        "apps/cloud/**/*.ts",
       ],
       rules: profiles.effect,
     },
     {
-      files: ["packages/core/**/*.ts", "packages/sdk/**/*.ts"],
+      files: ["packages/core/**/*.ts", "packages/runtime/**/*.ts", "packages/sdk/**/*.ts"],
       rules: profiles.architecture,
     },
     {
-      files: ["packages/mcp/**/*.ts", "packages/cloud/**/*.ts"],
+      files: ["packages/mcp/**/*.ts", "apps/cloud/**/*.ts"],
       rules: {
-        "forge/no-server-import": profiles.architecture["forge/no-server-import"] ?? "error",
+        "forge/no-server-import": profiles.architecture["forge/no-server-import"],
       },
     },
   ],

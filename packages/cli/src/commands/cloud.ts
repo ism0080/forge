@@ -1,21 +1,13 @@
 import * as Effect from "effect/Effect";
-import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
-import * as Schema from "effect/Schema";
 import * as Command from "effect/cli/Command";
 import * as Flag from "effect/cli/Flag";
 import * as ChildProcess from "effect/process/ChildProcess";
 import { ChildProcessSpawner } from "effect/process/ChildProcessSpawner";
-import { CliError, ForgeConfigFromJson } from "@ism0080/forge-core";
+import { cliError, readForgeConfigOptional } from "../config.js";
 
 const cwd = process.cwd();
-const configPath = `${cwd}/forge.json`;
 const DEFAULT_STACK = "./alchemy.run.ts";
-
-const cliError =
-  (message: string) =>
-  (cause: unknown): CliError =>
-    new CliError({ message, cause });
 
 const stackFlag = Flag.String("stack").pipe(
   Flag.withAlias("config"),
@@ -30,21 +22,14 @@ const stageFlag = Flag.String("stage").pipe(
 
 const readCloudDefaults = () =>
   Effect.gen(function* () {
-    const fs = yield* FileSystem.FileSystem;
-    const exists = yield* fs.exists(configPath).pipe(Effect.orElseSucceed(() => false));
-    if (!exists) {
-      return { stack: undefined, stage: undefined };
-    }
-    const raw = yield* fs
-      .readFileString(configPath)
-      .pipe(Effect.mapError(cliError("Unable to read forge.json")));
-    const config = yield* Schema.decodeUnknownEffect(ForgeConfigFromJson)(raw).pipe(
-      Effect.mapError(cliError("Invalid forge.json")),
-    );
-    return {
-      stack: config.cloud?.stack,
-      stage: config.cloud?.stage,
-    };
+    const configOption = yield* readForgeConfigOptional(cwd);
+    return Option.match(configOption, {
+      onNone: () => ({ stack: undefined, stage: undefined }),
+      onSome: (config) => ({
+        stack: config.cloud?.stack,
+        stage: config.cloud?.stage,
+      }),
+    });
   });
 
 const runAlchemy = (
@@ -68,15 +53,7 @@ const runAlchemy = (
         }),
         { includeStderr: true },
       ),
-    ).pipe(
-      Effect.mapError(
-        (cause) =>
-          new CliError({
-            message: `alchemy ${subcommand} failed`,
-            cause,
-          }),
-      ),
-    );
+    ).pipe(Effect.mapError(cliError(`alchemy ${subcommand} failed`)));
 
     if (output.length > 0) {
       yield* Effect.log(output);
