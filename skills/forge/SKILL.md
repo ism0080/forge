@@ -262,6 +262,19 @@ forge cloud dev
 
 `--stack` (alias `--config`) defaults to `./alchemy.run.ts`, and `--stage` selects the Alchemy stage. Both fall back to `cloud.stack` / `cloud.stage` in `forge.json`.
 
+`forge cloud deploy` hosts the Forge API itself (Worker, R2, D1, Cron Trigger) — it does not deploy a site's assets. To run a site on Cloudflare, point the site's `apiBaseUrl` at the Worker URL and `forge deploy` as usual: assets upload through the API into R2, and the Worker serves them at `/s/<siteId>/` with SPA fallback, the same contract as the Node adapter. Every asset request invokes Worker code that fetches from R2, and the `/s/<siteId>/` base path applies.
+
+### Build a PWA
+
+`forge init` scaffolds the minimal floor, not a full PWA. Assemble the PWA by copying from `apps/web` (the living reference):
+
+- `vite.config.ts` — `forgePlugin()` plus Tailwind v4 and vite-plugin-pwa.
+- Router basepath wiring — TanStack Router mounted at `basePath` from `virtual:forge`.
+- `src/db/schema.ts` — Drizzle tables with Forge's four managed columns (`id`, `version`, `createdAt`, `updatedAt`).
+- `forge.json` with `"database": { "migrations": "drizzle" }` and `"entry": "dist"`.
+
+Then `pnpm build` and `forge deploy`; migrations apply before assets upload.
+
 ### Use the MCP server
 
 `forge mcp` starts a stdio MCP server projected from `@ism0080/forge-core/api` and backed by `@ism0080/forge-mcp`. Tools mirror the HTTP API capabilities (health, documents, tables, jobs, sites, plugins, uploads, webhooks).
