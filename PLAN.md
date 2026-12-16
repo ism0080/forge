@@ -25,20 +25,26 @@ browser SDK. It is not a multi-tenant platform: Tailscale is the trust boundary.
 
 ## Architecture
 
-- `packages/core` — shared Effect schemas/types plus the HttpApi contract
-  (`@ism0080/forge-core/api`).
-- `packages/server` — Effect `unstable/httpapi` app; per-site SQLite
-  (`node:sqlite`, WAL); filesystem object storage; DB event bus; webhook gateway;
-  OpenAPI at `/openapi.json`.
+- `packages/core` — shared Effect schemas/types, the HttpApi contract
+  (`@ism0080/forge-core/api`), and MCP/CLI capability projections.
+- `packages/runtime` — runtime-agnostic ports, `HttpApiBuilder` handlers
+  (OpenAPI at `/openapi.json`), routes, CORS, and typed `Cartridge` primitives.
 - `packages/sdk` — browser/client SDK; synchronous `createClient`; typed
   collection and Drizzle-table clients; realtime subscriptions; typed
   `ForgeApiError`.
-- `packages/cli` — `forge init | deploy | db push | plugins list | dev`.
-- `packages/templates` — `default` and `pwa` starters, including template-level
-  `forge.json` defaults.
+- `packages/mcp` — stdio MCP server projected from the core contract.
+- `packages/cli` — `forge init | deploy | db push | jobs | plugins | dev |
+cloud | mcp`.
 - `packages/vite-plugin` — exposes `forge.json` via `virtual:forge`; sets Vite
   `base` to `/s/<siteId>/` and exports `basePath`.
-- `packages/tools/oxlint` — `@ism0080/oxlint-plugin-forge` profiles.
+- `packages/oxlint-plugin` — `@ism0080/oxlint-plugin-forge` profiles.
+- `apps/server` — Node adapter (`NodeHttpServer`); per-site SQLite
+  (`node:sqlite`, WAL); filesystem object storage; domain-colocated cartridges
+  for db, jobs, storage, and webhook.
+- `apps/cloud` — Cloudflare adapter: Alchemy 2 stack with R2, D1, a Worker,
+  and a Cron Trigger wired to `@ism0080/forge-runtime`.
+- `apps/web` — living, typechecked, linted, and tested React 19 PWA reference
+  app (replaces the old `pwa` template).
 - `docker-compose.yml` + `nginx/` — API on `8787`, NGINX on `8880`; routes
   `/s/<siteId>/` and `/api/`.
 
@@ -77,10 +83,13 @@ Other:
 - Base64 file upload to per-site object storage.
 - Webhook forwarding to `EXTERNAL_API_URL` with retries and timeouts.
 - Plugin registry (`/api/plugins`) — currently reports file capabilities.
-- CLI `init`, `deploy`, `db push`, `jobs list`, `jobs run`, `plugins list`, `dev`.
-- Templates `default` and `pwa` (React 19, TanStack Query/Router, Tailwind v4,
-  shadcn/ui on Base UI, vite-plugin-pwa, Drizzle), with subpath-aware Vite base
-  and router basepath and preconfigured `entry`/migrations.
+- CLI `init`, `deploy`, `db push`, `jobs list`, `jobs run`, `plugins list`, `dev`,
+  `cloud plan|deploy|destroy|dev`, `mcp`.
+- `forge init` scaffolds the minimal floor (`forge.json`, `vite.config.ts`,
+  `tsconfig.json`, `oxlint.config.ts`, `lefthook.yml`, `index.html`,
+  `src/main.ts`); `apps/web` is the living PWA reference (React 19, TanStack
+  Query/Router, Tailwind v4, shadcn/ui on Base UI, vite-plugin-pwa, Drizzle)
+  with subpath-aware Vite base and router basepath.
 - One shared contract: the SDK depends on `forge-core`, not the server package.
 - CI workflow runs lint, typecheck, and tests; `pnpm-lock.yaml` is committed for
   reproducible installs.
