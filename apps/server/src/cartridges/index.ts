@@ -52,3 +52,5 @@ export {
 export type { MailApi, MailMessage, ResendClientApi } from "./mail/index.js";
 
 export { LocalFileStorageLayer, storageCartridge } from "./storage/index.js";
+
+export { makeInProcessQueueLayer, queueCartridge } from "./queue/index.js";

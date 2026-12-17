@@ -7,6 +7,7 @@ import { mcpRouterLayer } from "@app/mcp/http";
 import {
   AuthConfigService,
   AuthMiddleware,
+  AuthServiceLive,
   CorsMiddleware,
   LoggingLayer,
   RequestIdMiddleware,
@@ -22,6 +23,7 @@ import {
   mailCartridge,
   optionalCartridge,
   parseDisabledCartridges,
+  queueCartridge,
   rateLimitCartridge,
   staticFilesLayer,
   storageCartridge,
@@ -33,12 +35,18 @@ const NodeServicesLive = NodeServicesCartridge.layer;
 const StorageLive = storageCartridge.layer.pipe(Layer.provide(NodeServicesLive));
 const NotesRepositoryLive = SqliteNotesRepositoryLayer.pipe(Layer.provide(NodeServicesLive));
 
-const RequiredServicesLive = Layer.mergeAll(
+const AuthLive = Layer.merge(
   AuthConfigService.layer,
+  AuthServiceLive.pipe(Layer.provide(AuthConfigService.layer)),
+);
+
+const RequiredServicesLive = Layer.mergeAll(
+  AuthLive,
   LoggingLayer,
   NodeServicesLive,
   RequestBodyLimitCartridge.layer,
   cacheCartridge.layer,
+  queueCartridge.layer,
   RateLimitConfigLayer,
   mailCartridge.layer,
   StorageLive,

@@ -140,14 +140,39 @@ source of truth.
 
 ## Auth
 
-`API_TOKEN` is optional. When set, `/api/*` and `/mcp` require
-`Authorization: Bearer <token>`; `/health`, `/openapi.json`, and static PWA
-assets stay open. The remote MCP endpoint is stateless Streamable HTTP at
-`POST /mcp` (JSON responses, no sessions or SSE streams; `GET /mcp` returns
-`405`) and is mounted by both `apps/server` and `apps/cloud` using the shared
-auth/CORS middleware and an in-process API fetch. CLI and MCP accept `--token`
-or fall back to `API_TOKEN`; the SDK accepts `token`. Leave `API_TOKEN` unset
-for local development.
+Auth is open for local development when `API_TOKEN`, `SESSION_SECRET`, and
+Cloudflare Access (`CF_ACCESS_TEAM_DOMAIN` + `CF_ACCESS_AUD`) are all unset.
+When any is configured, `/api/*` and `/mcp` require one of: `Authorization:
+Bearer <API_TOKEN>`, a signed `app_session` HTTP-only cookie (HMAC-SHA256,
+`AuthService` session helpers), or a verified `Cf-Access-Jwt-Assertion` RS256
+JWT (`CF_ACCESS_TEAM_DOMAIN` / `CF_ACCESS_AUD`). `AuthMiddleware` enforces the
+providers and `AuthService` exposes `resolveUser` / `requireUser` for handlers;
+`/health`, `/openapi.json`, and static PWA assets stay open. The remote MCP
+endpoint is stateless Streamable HTTP at `POST /mcp` (JSON responses, no
+sessions or SSE streams; `GET /mcp` returns `405`) and is mounted by both
+`apps/server` and `apps/cloud` using the shared auth/CORS middleware and an
+in-process API fetch. CLI and MCP accept `--token` or fall back to `API_TOKEN`;
+the SDK accepts `token`.
+
+## Cartridges and services
+
+Shared ports live in `packages/runtime` and are wired by adapters:
+
+- `AuthService` (`app/AuthService`) — session cookies, Cloudflare Access JWTs,
+  and `API_TOKEN`, with `AuthServiceLive` and `AuthMiddleware`.
+- `QueueService` (`app/QueueService`) — `enqueue(topic, payload)` with
+  `NoopQueueLayer` fallback. Node uses `makeInProcessQueueLayer` (Effect Queue
+  - scoped worker fiber) via the `queue` cartridge; Cloudflare uses
+    `makeCloudflareQueueLayer` over a bound `Queue` plus `handleQueueBatch` /
+    `handleQueue`.
+- `CacheService` — Node uses the in-memory `cache` cartridge; Cloudflare uses
+  the KV-backed `kvCacheLayer` cartridge.
+- `RequestIdMiddleware` — assigns/echoes `x-request-id` and logs structured
+  request outcomes on both adapters.
+
+`AppStack` provisions Worker + D1 + R2 + KV + Queue and forwards `API_TOKEN`,
+`SESSION_SECRET`, `CF_ACCESS_TEAM_DOMAIN`, and `CF_ACCESS_AUD` into `workerEnv`.
+Node optional cartridges can be disabled through `DISABLED_CARTRIDGES`.
 
 ## Lint rules
 

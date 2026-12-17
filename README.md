@@ -13,8 +13,10 @@ endpoints appear in every surface without manual wiring.
   capability projections (`@app/core/capabilities`).
 - `packages/db` — Drizzle SQLite schema and ordered SQL migrations applied by
   both adapters.
-- `packages/runtime` — runtime-agnostic ports, `HttpApiBuilder` handlers,
-  middleware, and static asset helpers. Serves `/openapi.json`.
+- `packages/runtime` — runtime-agnostic ports (`AuthService`, `QueueService`,
+  `CacheService`, mail, storage, notes), `HttpApiBuilder` handlers, middleware
+  (`RequestIdMiddleware`, CORS, rate limiting, auth), and static asset helpers.
+  Serves `/openapi.json`.
 - `packages/sdk` — typed client (`createClient`) and `AppApiError` mapping.
 - `packages/mcp` — stdio MCP server, stateless Streamable HTTP MCP handler
   (`@app/mcp/http`), and tool handlers backed by the contract.
@@ -22,9 +24,9 @@ endpoints appear in every surface without manual wiring.
   built-in `mcp` and `cloud` commands.
 - `packages/oxlint-plugin` — oxlint rules and profiles used by this repo.
 - `apps/server` — Node adapter (`NodeHttpServer`, `node:sqlite`, local/S3
-  storage, mail, cache, rate limiting, static PWA serving).
-- `apps/cloud` — Cloudflare adapter: Alchemy stack with Worker, D1, and R2 wired
-  to `@app/runtime`.
+  storage, mail, cache, in-process queue, rate limiting, static PWA serving).
+- `apps/cloud` — Cloudflare adapter: Alchemy stack with Worker, D1, R2, KV,
+  and Queues wired to `@app/runtime`.
 - `apps/web` — living React 19 PWA reference app using `@app/sdk`, TanStack
   Query/Router, Tailwind CSS v4, shadcn/ui, and vite-plugin-pwa.
 - `apps/server/Dockerfile` + `docker-compose.yml` — single container serving the
@@ -85,8 +87,11 @@ docker compose up --force-recreate
 ## Cloudflare deploy
 
 The Cloudflare adapter is an Alchemy 2 stack (`apps/cloud`) with a Worker, D1
-database, and R2 bucket. Names default to `APP_CONFIG.cloud` (`AppTemplate`,
-`app-template`, `app-template-db`, `app-template-bucket`).
+database, R2 bucket, KV namespace, and Queue. Names default to `APP_CONFIG.cloud`
+(`AppTemplate`, `app-template`, `app-template-db`, `app-template-bucket`,
+`app-template-cache`, `app-template-queue`). A KV-backed cache cartridge and
+Cloudflare Queues cartridge (with `handleQueue` batch processing) implement the
+same `CacheService` and `QueueService` ports as the Node adapter.
 
 ```bash
 pnpm cloud:plan      # build web + CLI, preview stack changes
@@ -102,8 +107,9 @@ node packages/cli/dist/index.js cloud plan --stack ./alchemy.run.ts --stage prev
 ```
 
 The deployed Worker serves the PWA assets from R2/static assets and the API
-routes from the shared contract. Set `API_TOKEN` (for example in `.env.local`
-or the process environment) to require bearer auth on `/api/*`.
+routes from the shared contract. Set `API_TOKEN`, `SESSION_SECRET`, or
+`CF_ACCESS_TEAM_DOMAIN` + `CF_ACCESS_AUD` (for example in `.env.local` or the
+process environment) to require authentication on `/api/*` and `/mcp`.
 
 ## CLI usage
 
@@ -181,21 +187,28 @@ For Cloudflare, replace the URL with `https://<worker>.workers.dev/mcp`. The
 `Content-Type: application/json` on `POST /mcp` per the MCP Streamable HTTP
 specification.
 
-## API_TOKEN auth
+## Auth: API_TOKEN, sessions, and Cloudflare Access
 
-`API_TOKEN` is optional and disabled when unset (the default for local
-development). When set to a non-empty value, `/api/*` and `/mcp` requests must
-send `Authorization: Bearer <token>`:
+Authentication is open in local development only when `API_TOKEN`,
+`SESSION_SECRET`, and Cloudflare Access (`CF_ACCESS_TEAM_DOMAIN` plus
+`CF_ACCESS_AUD`) are all unset. When any provider is configured, `/api/*` and
+`/mcp` requests must authenticate through one of them (checked in this order):
 
-- Web SDK: pass `token` to `createClient({ baseUrl, token })`.
-- CLI / MCP: pass `--token` or set `API_TOKEN`.
-- Docker: set `API_TOKEN` in `.env.local` (never commit it); Compose passes it
-  through to the container.
-- Cloudflare: `AppStack` forwards `API_TOKEN` from the process environment to
-  the Worker env when set.
+1. `Authorization: Bearer <API_TOKEN>` -> `{ id: "api-token", provider: "token" }`.
+2. Signed `app_session` HTTP-only cookie (HMAC-SHA256 with `SESSION_SECRET`) ->
+   `{ id, email?, provider: "session" }`. Helpers: `createSessionToken`,
+   `verifySessionToken`, `formatSessionCookie`, `clearSessionCookie`.
+3. `Cf-Access-Jwt-Assertion` RS256 JWT verified against Cloudflare Access JWKS
+   for `CF_ACCESS_TEAM_DOMAIN` and `CF_ACCESS_AUD` -> `{ id, email?,
+   provider: "cloudflare-access" }`.
 
-`/health`, `/openapi.json`, and the static PWA remain accessible without a
-token.
+The shared `AuthMiddleware` enforces the configured providers, and
+`AuthService` exposes `resolveUser(request)` / `requireUser(request)` for
+handlers. Web SDK passes `token` to `createClient({ baseUrl, token })`; CLI /
+MCP use `--token` or `API_TOKEN`. Docker layers `.env.local`; Cloudflare
+`AppStack` forwards the auth variables from the process environment to the
+Worker env when set. `/health`, `/openapi.json`, and the static PWA remain
+accessible without authentication.
 
 ## Customizing this template
 

@@ -1,8 +1,28 @@
-import { Config, Context, Effect, Layer, Option, Redacted } from "effect";
+import { Config, Context, Effect, Layer, Option, Predicate, Redacted } from "effect";
 import { Headers, HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
+import {
+  CF_ACCESS_JWT_HEADER,
+  type CfAccessConfig,
+  verifyCloudflareAccessJwt,
+} from "../services/auth/cloudflare-access.js";
+import {
+  type AuthUser,
+  SESSION_COOKIE_NAME,
+  parseCookieHeader,
+  verifySessionToken,
+} from "../services/auth/session.js";
 
 export interface AuthConfig {
   readonly apiToken: Option.Option<Redacted.Redacted<string>>;
+  readonly sessionSecret: Option.Option<Redacted.Redacted<string>>;
+  readonly cfAccess: Option.Option<CfAccessConfig>;
+}
+
+export interface AuthConfigOptions {
+  readonly apiToken?: string | undefined;
+  readonly sessionSecret?: string | undefined;
+  readonly cfAccessTeamDomain?: string | undefined;
+  readonly cfAccessAud?: string | undefined;
 }
 
 export const authTokenOption = (
@@ -15,20 +35,57 @@ export const authTokenOption = (
   return trimmed.length === 0 ? Option.none() : Option.some(Redacted.make(trimmed));
 };
 
+const normalizeNonEmpty = (value: string | undefined): string | undefined => {
+  if (value === undefined) {
+    return undefined;
+  }
+  const trimmed = value.trim();
+  return trimmed.length === 0 ? undefined : trimmed;
+};
+
+const buildAuthConfig = (options: AuthConfigOptions): AuthConfig => {
+  const teamDomain = normalizeNonEmpty(options.cfAccessTeamDomain);
+  const audience = normalizeNonEmpty(options.cfAccessAud);
+  const cfAccess =
+    teamDomain === undefined || audience === undefined
+      ? Option.none()
+      : Option.some({ teamDomain, audience });
+  return {
+    apiToken: authTokenOption(options.apiToken),
+    sessionSecret: authTokenOption(options.sessionSecret),
+    cfAccess,
+  };
+};
+
 export class AuthConfigService extends Context.Service<AuthConfigService, AuthConfig>()(
   "app/AuthConfigService",
 ) {
   static readonly layer = Layer.effect(
     AuthConfigService,
-    Config.String("API_TOKEN").pipe(
-      Config.withDefault(""),
-      Config.map((value): AuthConfig => ({ apiToken: authTokenOption(value) })),
-    ),
+    Effect.gen(function* () {
+      const apiToken = yield* Config.String("API_TOKEN").pipe(Config.withDefault(""));
+      const sessionSecret = yield* Config.String("SESSION_SECRET").pipe(Config.withDefault(""));
+      const cfAccessTeamDomain = yield* Config.String("CF_ACCESS_TEAM_DOMAIN").pipe(
+        Config.withDefault(""),
+      );
+      const cfAccessAud = yield* Config.String("CF_ACCESS_AUD").pipe(Config.withDefault(""));
+      return buildAuthConfig({
+        apiToken,
+        sessionSecret,
+        cfAccessTeamDomain,
+        cfAccessAud,
+      });
+    }),
   );
 }
 
-export const makeAuthConfigLayer = (token: string | undefined): Layer.Layer<AuthConfigService> =>
-  Layer.succeed(AuthConfigService, { apiToken: authTokenOption(token) });
+export const makeAuthConfigLayer = (
+  input?: string | AuthConfigOptions,
+): Layer.Layer<AuthConfigService> => {
+  const options: AuthConfigOptions =
+    input === undefined ? {} : Predicate.isString(input) ? { apiToken: input } : input;
+  return Layer.succeed(AuthConfigService, buildAuthConfig(options));
+};
 
 const API_PREFIX = "/api";
 const MCP_PATH = "/mcp";
@@ -58,9 +115,72 @@ const matchesBearerToken = (header: string | undefined, expected: string): boole
   return constantTimeEquals(header.slice(BEARER_PREFIX.length), expected);
 };
 
+const resolveTokenUser = (
+  config: AuthConfig,
+  request: HttpServerRequest.HttpServerRequest,
+): Option.Option<AuthUser> => {
+  const apiToken = config.apiToken;
+  if (Option.isNone(apiToken)) {
+    return Option.none();
+  }
+  const expected = Redacted.value(apiToken.value);
+  return matchesBearerToken(requestAuthorization(request), expected)
+    ? Option.some({ id: "api-token", provider: "token" })
+    : Option.none();
+};
+
+export const resolveAuthUser = (
+  config: AuthConfig,
+  request: HttpServerRequest.HttpServerRequest,
+): Effect.Effect<Option.Option<AuthUser>> =>
+  Effect.gen(function* () {
+    const tokenUser = resolveTokenUser(config, request);
+    if (Option.isSome(tokenUser)) {
+      return tokenUser;
+    }
+
+    const sessionSecret = config.sessionSecret;
+    if (Option.isSome(sessionSecret)) {
+      const cookieHeader = Option.getOrUndefined(Headers.get(request.headers, "cookie"));
+      const token = parseCookieHeader(cookieHeader, SESSION_COOKIE_NAME);
+      if (Option.isSome(token)) {
+        const sessionUser = yield* verifySessionToken(
+          token.value,
+          Redacted.value(sessionSecret.value),
+        );
+        if (Option.isSome(sessionUser)) {
+          return sessionUser;
+        }
+      }
+    }
+
+    const cfAccess = config.cfAccess;
+    if (Option.isSome(cfAccess)) {
+      const assertion = Option.getOrUndefined(Headers.get(request.headers, CF_ACCESS_JWT_HEADER));
+      if (assertion !== undefined && assertion.length > 0) {
+        const cfUser = yield* verifyCloudflareAccessJwt(assertion, cfAccess.value);
+        if (Option.isSome(cfUser)) {
+          return cfUser;
+        }
+      }
+    }
+
+    return Option.none();
+  });
+
+const isProtectedPath = (pathname: string): boolean =>
+  pathname === API_PREFIX ||
+  pathname.startsWith(`${API_PREFIX}/`) ||
+  pathname === MCP_PATH ||
+  pathname.startsWith(`${MCP_PATH}/`);
+
 export const AuthMiddleware = HttpRouter.middleware(
   Effect.gen(function* () {
     const config = yield* AuthConfigService;
+    const isOpenMode =
+      Option.isNone(config.apiToken) &&
+      Option.isNone(config.sessionSecret) &&
+      Option.isNone(config.cfAccess);
 
     return <E, R>(
       httpEffect: Effect.Effect<HttpServerResponse.HttpServerResponse, E, R>,
@@ -70,7 +190,7 @@ export const AuthMiddleware = HttpRouter.middleware(
       R | HttpServerRequest.HttpServerRequest
     > =>
       Effect.gen(function* () {
-        if (Option.isNone(config.apiToken)) {
+        if (isOpenMode) {
           return yield* httpEffect;
         }
 
@@ -80,19 +200,14 @@ export const AuthMiddleware = HttpRouter.middleware(
         }
 
         const pathname = new URL(request.url, "http://localhost").pathname;
-        const isProtectedPath =
-          pathname === API_PREFIX ||
-          pathname.startsWith(`${API_PREFIX}/`) ||
-          pathname === MCP_PATH ||
-          pathname.startsWith(`${MCP_PATH}/`);
-        if (!isProtectedPath) {
+        if (!isProtectedPath(pathname)) {
           return yield* httpEffect;
         }
 
-        const expected = Redacted.value(config.apiToken.value);
-        if (!matchesBearerToken(requestAuthorization(request), expected)) {
+        const user = yield* resolveAuthUser(config, request);
+        if (Option.isNone(user)) {
           return HttpServerResponse.jsonUnsafe(
-            { error: "unauthorized", message: "Missing or invalid bearer token" },
+            { error: "unauthorized", message: "Unauthorized" },
             { status: 401 },
           );
         }

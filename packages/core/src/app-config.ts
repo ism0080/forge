@@ -9,6 +9,7 @@ export interface AppConfig {
     readonly databaseName: string;
     readonly bucketName: string;
     readonly kvNamespaceName: string;
+    readonly queueName: string;
   };
 }
 
@@ -23,5 +24,6 @@ export const APP_CONFIG = {
     databaseName: "app-template-db",
     bucketName: "app-template-bucket",
     kvNamespaceName: "app-template-cache",
+    queueName: "app-template-queue",
   },
 } as const satisfies AppConfig;

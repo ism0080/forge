@@ -65,14 +65,25 @@ export const handleMcpHttpRequest = async (
   return await pending.finally(cleanup);
 };
 
+const FORWARDED_AUTH_HEADERS = ["authorization", "cookie", "cf-access-jwt-assertion"] as const;
+
+type ForwardedAuthHeader = (typeof FORWARDED_AUTH_HEADERS)[number];
+
+type ForwardedAuthHeaders = {
+  readonly [Key in ForwardedAuthHeader]?: string | undefined;
+};
+
 const toWebApiRequest = (
   url: string,
   request: AppMcpFetchRequest,
-  incomingAuthorization: string | undefined,
+  incomingHeaders: ForwardedAuthHeaders,
 ): Request => {
   const headers = new Headers(request.headers);
-  if (!headers.has("authorization") && incomingAuthorization !== undefined) {
-    headers.set("authorization", incomingAuthorization);
+  for (const name of FORWARDED_AUTH_HEADERS) {
+    const value = incomingHeaders[name];
+    if (!headers.has(name) && value !== undefined) {
+      headers.set(name, value);
+    }
   }
   const init: RequestInit = { method: request.method, headers };
   if (Predicate.isString(request.body)) {
@@ -86,10 +97,10 @@ const toWebApiRequest = (
 const makeInProcessApiFetch = (
   router: HttpRouter.HttpRouter,
   context: Context.Context<never>,
-  incomingAuthorization: string | undefined,
+  incomingHeaders: ForwardedAuthHeaders,
 ): AppMcpFetch => {
   return (url, init) => {
-    const webRequest = toWebApiRequest(url, init, incomingAuthorization);
+    const webRequest = toWebApiRequest(url, init, incomingHeaders);
     const innerRequest = HttpServerRequest.fromWeb(webRequest);
     const responseEffect = Effect.gen(function* () {
       const response = yield* router.asHttpEffect();
@@ -114,16 +125,20 @@ const makeInProcessApiFetch = (
  * Mounts the stateless MCP endpoint (`GET`/`POST`/`DELETE` on `/mcp`) on the
  * current `HttpRouter`. Incoming `/mcp` requests still pass through the
  * adapter's global `CorsMiddleware` and `AuthMiddleware`; tool calls dispatch
- * to in-process API routes, forwarding only the caller's `Authorization`
- * header.
+ * to in-process API routes, forwarding the caller's `Authorization`, `Cookie`,
+ * and `Cf-Access-Jwt-Assertion` headers when present.
  */
 export const mcpRouterLayer = HttpRouter.use((router) =>
   Effect.gen(function* () {
     const handler = (request: HttpServerRequest.HttpServerRequest) =>
       Effect.contextWith((context: Context.Context<never>) =>
         Effect.gen(function* () {
-          const incomingAuthorization = request.headers.authorization;
-          const apiFetch = makeInProcessApiFetch(router, context, incomingAuthorization);
+          const incomingHeaders: ForwardedAuthHeaders = {
+            authorization: request.headers.authorization,
+            cookie: request.headers.cookie,
+            "cf-access-jwt-assertion": request.headers["cf-access-jwt-assertion"],
+          };
+          const apiFetch = makeInProcessApiFetch(router, context, incomingHeaders);
           const webRequest = yield* HttpServerRequest.toWeb(request);
           const response = yield* Effect.promise(() =>
             handleMcpHttpRequest(webRequest, {

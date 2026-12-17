@@ -1,12 +1,17 @@
 /// <reference types="@cloudflare/workers-types" />
 
-import { Layer, Schema } from "effect";
+import { Effect, Layer, Schema } from "effect";
 import { HttpRouter, HttpServer } from "effect/http";
 import {
   AuthMiddleware,
+  AuthServiceLive,
   CacheService,
   CorsMiddleware,
   InMemoryCacheLayer,
+  NoopQueueLayer,
+  type QueueHandler,
+  type QueueMessage,
+  QueueService,
   RequestIdMiddleware,
   contentTypeFor,
   decodeAssetSegments,
@@ -17,6 +22,7 @@ import {
 } from "@app/runtime";
 import { kvCacheLayer } from "./cartridges/cache.js";
 import { d1NotesRepositoryLayer } from "./cartridges/notes.js";
+import { cloudflareQueueLayer, handleQueueBatch } from "./cartridges/queue.js";
 import { r2StorageLayer } from "./cartridges/storage.js";
 import { mcpRouterLayer } from "@app/mcp/http";
 
@@ -25,7 +31,11 @@ export interface AppWorkerEnv {
   readonly DB: D1Database;
   readonly STORAGE: R2Bucket;
   readonly CACHE?: KVNamespace;
+  readonly QUEUE?: Queue<QueueMessage>;
   readonly API_TOKEN?: string;
+  readonly SESSION_SECRET?: string;
+  readonly CF_ACCESS_TEAM_DOMAIN?: string;
+  readonly CF_ACCESS_AUD?: string;
   readonly LOG_LEVEL?: string;
   readonly LOG_FORMAT?: string;
 }
@@ -114,11 +124,15 @@ const serveStaticAsset = async (request: Request, env: AppWorkerEnv): Promise<Re
 const makeCacheServiceLayer = (env: AppWorkerEnv): Layer.Layer<CacheService> =>
   env.CACHE === undefined ? InMemoryCacheLayer : kvCacheLayer(env.CACHE);
 
+const makeQueueServiceLayer = (env: AppWorkerEnv): Layer.Layer<QueueService> =>
+  env.QUEUE === undefined ? NoopQueueLayer : cloudflareQueueLayer(env.QUEUE);
+
 const makeServicesLayer = (env: AppWorkerEnv) =>
   Layer.mergeAll(
     d1NotesRepositoryLayer(env.DB),
     r2StorageLayer(env.STORAGE),
     makeCacheServiceLayer(env),
+    makeQueueServiceLayer(env),
     HttpServer.layerServices,
   );
 
@@ -128,11 +142,14 @@ const makeAppLayer = (env: AppWorkerEnv) => {
     logFormat: env.LOG_FORMAT,
     nodeEnv: "production",
   });
-  const services = Layer.mergeAll(
-    makeServicesLayer(env),
-    makeAuthConfigLayer(env.API_TOKEN),
-    logging,
-  );
+  const authConfig = makeAuthConfigLayer({
+    apiToken: env.API_TOKEN,
+    sessionSecret: env.SESSION_SECRET,
+    cfAccessTeamDomain: env.CF_ACCESS_TEAM_DOMAIN,
+    cfAccessAud: env.CF_ACCESS_AUD,
+  });
+  const authService = AuthServiceLive.pipe(Layer.provide(authConfig));
+  const services = Layer.mergeAll(makeServicesLayer(env), authConfig, authService, logging);
   return Layer.mergeAll(
     routes,
     RequestIdMiddleware,
@@ -154,8 +171,18 @@ export const handleFetch = async (request: Request, env: AppWorkerEnv): Promise<
   return await serveStaticAsset(request, env);
 };
 
+const queueHandlers: ReadonlyMap<string, QueueHandler> = new Map();
+
+export const handleQueue = async (
+  batch: MessageBatch<QueueMessage>,
+  _env: AppWorkerEnv,
+): Promise<void> => {
+  await Effect.runPromise(handleQueueBatch(batch, queueHandlers));
+};
+
 export const fetch = handleFetch;
 
 export default {
   fetch: handleFetch,
-} satisfies ExportedHandler<AppWorkerEnv>;
+  queue: handleQueue,
+} satisfies ExportedHandler<AppWorkerEnv, QueueMessage>;

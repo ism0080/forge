@@ -1,6 +1,6 @@
 import { describe, expect, it } from "@effect/vitest";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import { ConfigProvider, Layer, Schema } from "effect";
+import { ConfigProvider, Effect, Layer, Schema } from "effect";
 import { DeleteNoteResponseSchema, NoteResponseSchema, NotesListResponseSchema } from "@app/core";
 import { HttpPlatform } from "effect/http";
 import * as Etag from "effect/http/Etag";
@@ -14,6 +14,8 @@ import {
   CorsMiddleware,
   REQUEST_ID_HEADER,
   RequestIdMiddleware,
+  SESSION_COOKIE_NAME,
+  createSessionToken,
   routes,
 } from "@app/runtime";
 import { mcpRouterLayer } from "@app/mcp/http";
@@ -22,6 +24,7 @@ import { staticFilesLayer } from "../src/cartridges/http/static.js";
 
 interface ServerOptions {
   readonly apiToken?: string;
+  readonly sessionSecret?: string;
   readonly setupStatic?: (root: string) => string;
 }
 
@@ -32,6 +35,7 @@ const makeAppLayer = (root: string, options: ServerOptions = {}) => {
   const config = configLayer({
     DATABASE_PATH: join(root, "app.db"),
     API_TOKEN: options.apiToken ?? "",
+    SESSION_SECRET: options.sessionSecret ?? "",
   });
   const base = Layer.mergeAll(NodeServices.layer, config);
   const platform = Layer.mergeAll(HttpPlatform.layer, Etag.layerWeak).pipe(Layer.provide(base));
@@ -266,7 +270,7 @@ describe("HTTP contract", () => {
       expect(missing.status).toBe(401);
       expect(await missing.json()).toEqual({
         error: "unauthorized",
-        message: "Missing or invalid bearer token",
+        message: "Unauthorized",
       });
 
       const wrong = await handler(
@@ -376,7 +380,7 @@ describe("HTTP contract", () => {
       expect(missing.status).toBe(401);
       expect(await missing.json()).toEqual({
         error: "unauthorized",
-        message: "Missing or invalid bearer token",
+        message: "Unauthorized",
       });
 
       const wrong = await handler(
@@ -416,6 +420,36 @@ describe("HTTP contract", () => {
         }),
       );
       expect(getMcp.status).toBe(405);
+    }));
+
+  it("forwards session cookie auth from /mcp to in-process tool calls", () =>
+    withServer({ sessionSecret: "mcp-session-secret" }, async (handler) => {
+      const token = await Effect.runPromise(
+        createSessionToken({ id: "mcp-user", email: "mcp@example.com" }, "mcp-session-secret"),
+      );
+      const cookieHeaders = { cookie: `${SESSION_COOKIE_NAME}=${token}` };
+
+      const missing = await handler(mcpRequest(initializeRpc));
+      expect(missing.status).toBe(401);
+
+      const initialize = await handler(mcpRequest(initializeRpc, cookieHeaders));
+      expect(initialize.status).toBe(200);
+
+      const listed = await handler(
+        mcpRequest(
+          {
+            jsonrpc: "2.0",
+            id: 2,
+            method: "tools/call",
+            params: { name: "notes.list", arguments: {} },
+          },
+          cookieHeaders,
+        ),
+      );
+      expect(listed.status).toBe(200);
+      const result = Schema.decodeUnknownSync(ListNotesRpcResponseSchema)(await listed.json());
+      expect(result.result.isError).not.toBe(true);
+      expect(result.result.structuredContent.notes).toEqual([]);
     }));
 
   it("allows CORS preflight OPTIONS on /mcp when API_TOKEN is set", () =>

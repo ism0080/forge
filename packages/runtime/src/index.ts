@@ -6,8 +6,27 @@ export {
   AuthMiddleware,
   authTokenOption,
   makeAuthConfigLayer,
+  resolveAuthUser,
 } from "./middleware/auth.js";
-export type { AuthConfig } from "./middleware/auth.js";
+export type { AuthConfig, AuthConfigOptions } from "./middleware/auth.js";
+
+// Auth / identity port
+export { AuthService, AuthServiceLive } from "./services/auth/service.js";
+export type { AuthApi, AuthUser } from "./services/auth/service.js";
+export {
+  DEFAULT_SESSION_TTL_SECONDS,
+  SESSION_COOKIE_NAME,
+  clearSessionCookie,
+  createSessionToken,
+  formatSessionCookie,
+  parseCookieHeader,
+  verifySessionToken,
+} from "./services/auth/session.js";
+export {
+  CF_ACCESS_JWT_HEADER,
+  verifyCloudflareAccessJwt,
+} from "./services/auth/cloudflare-access.js";
+export type { CfAccessConfig, JwksFetcher } from "./services/auth/cloudflare-access.js";
 
 // Request logging and request IDs
 export { REQUEST_ID_HEADER, RequestIdMiddleware } from "./middleware/request-id.js";
@@ -70,6 +89,10 @@ export {
   StorageService,
 } from "./services/storage/service.js";
 export type { StorageApi } from "./services/storage/service.js";
+
+// Queue port
+export { NoopQueueLayer, QueueError, QueueService } from "./services/queue/service.js";
+export type { QueueApi, QueueHandler, QueueMessage } from "./services/queue/service.js";
 
 // Notes port
 export { generateNoteId, NotesRepository } from "./services/notes/repository.js";
