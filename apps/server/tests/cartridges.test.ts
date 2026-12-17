@@ -88,7 +88,7 @@ describe("cartridges", () => {
           const config = yield* TestConfigService;
           const storage = yield* StorageService;
           expect(config.value).toBe("swapped-storage");
-          return yield* storage.getObject("sites", "assets/logo.png");
+          return yield* storage.getObject("assets/logo.png");
         }).pipe(Effect.provide(swappedLayer));
 
         expect(new TextDecoder().decode(bytes)).toBe("from-memory-storage");
@@ -113,6 +113,30 @@ describe("cartridges", () => {
       expect(yield* Ref.get(released)).toBe(false);
 
       yield* Scope.close(scope, Exit.void);
+      expect(yield* Ref.get(released)).toBe(true);
+    }),
+  );
+
+  it.effect("closes the cartridge scope when layer build fails after acquiring a resource", () =>
+    Effect.gen(function* () {
+      const released = yield* Ref.make(false);
+      const failure = new Error("layer build exploded");
+      const cartridge = cartridgeFromLayer(
+        "failing",
+        Layer.effect(
+          LifecycleService,
+          Effect.gen(function* () {
+            yield* Effect.acquireRelease(Effect.succeed({ id: "failing" }), () =>
+              Ref.set(released, true),
+            );
+            return yield* Effect.fail(failure);
+          }),
+        ),
+      );
+      const lifecycle = withCartridgeLifecycle(cartridge, "100 millis");
+
+      const error = yield* Effect.flip(Effect.scoped(Layer.build(lifecycle.layer)));
+      expect(error).toBe(failure);
       expect(yield* Ref.get(released)).toBe(true);
     }),
   );

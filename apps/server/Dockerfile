@@ -113,8 +113,9 @@ COPY .env.schema ./.env.schema
 # `varlock/auto-load` shells out to the CLI, so keep its package-local bin on PATH
 ENV PATH="/app/apps/server/node_modules/.bin:${PATH}"
 
-# Writable root for STORAGE_ROOT/DATABASE_PATH (./data). Creating it here with
-# the right ownership lets a fresh named volume inherit it from the image.
+# Writable root for STORAGE_ROOT/DATABASE_PATH (./data/storage and ./data/app.db).
+# Creating it here with the right ownership lets a fresh named volume inherit it
+# from the image.
 RUN mkdir -p /app/data && chown -R node:node /app/data
 
 USER node

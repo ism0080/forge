@@ -2,10 +2,17 @@
 
 import { DatabaseSync } from "node:sqlite";
 import { describe, expect, it } from "@effect/vitest";
-import { Schema } from "effect";
-import { DeleteNoteResponseSchema, NoteResponseSchema, NotesListResponseSchema } from "@app/core";
+import { Effect, Schema } from "effect";
+import {
+  DeleteNoteResponseSchema,
+  NoteResponseSchema,
+  NotesListResponseSchema,
+  StorageNotFoundError,
+} from "@app/core";
 import { loadMigrations } from "@app/db";
-import type { ForgeWorkerEnv } from "../src/index.js";
+import { StorageService } from "@app/runtime";
+import type { AppWorkerEnv } from "../src/index.js";
+import { makeR2StorageLayer } from "../src/cartridges/storage.js";
 import worker, { handleFetch } from "../src/worker.js";
 
 interface AssetEntry {
@@ -105,13 +112,64 @@ const makeDatabase = (): D1Database => {
   return database as D1Database;
 };
 
+interface FakeStoredObject {
+  readonly body: Uint8Array;
+  readonly contentType: string | undefined;
+}
+
+const makeR2Bucket = (): R2Bucket => {
+  const objects = new Map<string, FakeStoredObject>();
+  // SAFETY: this credential-free test double implements the R2Bucket methods used by storage.
+  const bucket = Object.assign({} as R2Bucket, {
+    put: async (
+      key: string,
+      value: ArrayBufferView,
+      options?: { readonly httpMetadata?: { readonly contentType?: string } },
+    ) => {
+      const body =
+        value instanceof Uint8Array
+          ? new Uint8Array(value)
+          : new Uint8Array(value.buffer, value.byteOffset, value.byteLength);
+      objects.set(key, { body, contentType: options?.httpMetadata?.contentType });
+      return { key };
+    },
+    get: async (key: string) => {
+      const stored = objects.get(key);
+      if (stored === undefined) {
+        return null;
+      }
+      return {
+        key,
+        bytes: async () => stored.body,
+      };
+    },
+    delete: async (keys: string | string[]) => {
+      const keyList = Array.isArray(keys) ? keys : [keys];
+      for (const key of keyList) {
+        objects.delete(key);
+      }
+    },
+    list: async (options?: R2ListOptions) => {
+      const prefix = options?.prefix ?? "";
+      const matched = [...objects.keys()].filter((key) => key.startsWith(prefix)).sort();
+      return {
+        objects: matched.map((key) => ({ key })),
+        delimitedPrefixes: [],
+        truncated: false,
+      };
+    },
+  });
+  return bucket;
+};
+
 const makeEnv = (
   entries: Readonly<Record<string, AssetEntry>> = {},
   apiToken?: string,
-): ForgeWorkerEnv => {
+): AppWorkerEnv => {
   const baseEnv = {
     ASSETS: makeAssetsFetcher(entries),
     DB: makeDatabase(),
+    STORAGE: makeR2Bucket(),
   };
   return apiToken === undefined ? baseEnv : { ...baseEnv, API_TOKEN: apiToken };
 };
@@ -185,6 +243,48 @@ const initializeRpc = {
 } satisfies Schema.Json;
 
 describe("Cloud worker", () => {
+  it.effect("makeR2StorageLayer stores, reads, lists, and deletes objects", () =>
+    Effect.gen(function* () {
+      const bucket = makeR2Bucket();
+      const layer = makeR2StorageLayer(bucket);
+
+      yield* Effect.gen(function* () {
+        const storage = yield* StorageService;
+        const body = new TextEncoder().encode("hello r2");
+
+        yield* storage.putObject("sites/demo/index.html", body, "text/html");
+        const loaded = yield* storage.getObject("sites/demo/index.html");
+        expect(new TextDecoder().decode(loaded)).toBe("hello r2");
+        expect(yield* storage.listKeys("sites/demo/")).toEqual(["sites/demo/index.html"]);
+
+        yield* storage.deletePrefix("sites/demo/");
+        expect(yield* storage.listKeys("sites/demo/")).toEqual([]);
+
+        const missing = yield* Effect.flip(storage.getObject("sites/demo/index.html"));
+        expect(missing).toBeInstanceOf(StorageNotFoundError);
+      }).pipe(Effect.provide(layer));
+    }),
+  );
+
+  it.effect("makeR2StorageLayer normalizes list prefixes to directory semantics", () =>
+    Effect.gen(function* () {
+      const bucket = makeR2Bucket();
+      const layer = makeR2StorageLayer(bucket);
+
+      yield* Effect.gen(function* () {
+        const storage = yield* StorageService;
+        const body = new TextEncoder().encode("data");
+
+        yield* storage.putObject("foo/a.txt", body);
+        yield* storage.putObject("foobar.txt", body);
+
+        expect(yield* storage.listKeys("foo")).toEqual(["foo/a.txt"]);
+        expect(yield* storage.listKeys("foo/")).toEqual(["foo/a.txt"]);
+        expect(yield* storage.listKeys("")).toEqual(["foo/a.txt", "foobar.txt"]);
+      }).pipe(Effect.provide(layer));
+    }),
+  );
+
   it("reports healthy on GET /health", async () => {
     const response = await worker.fetch(new Request("https://app.test/health"), makeEnv());
 

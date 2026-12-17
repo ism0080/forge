@@ -1,2 +1,2 @@
 export { AppStack, type AppCloudConfig } from "./stack.js";
-export { type ForgeWorkerEnv } from "./worker.js";
+export { type AppWorkerEnv } from "./worker.js";

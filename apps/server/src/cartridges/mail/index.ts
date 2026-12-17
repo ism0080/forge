@@ -1,17 +1,24 @@
 import { Config, Effect, Layer } from "effect";
-import { cartridgeFromLayer, withCartridgeLifecycle } from "@app/runtime";
-import { MailConsoleLayer } from "./console.js";
-import { HttpResendClientLayer, ResendMailLayer } from "./resend.js";
+import {
+  cartridgeFromLayer,
+  HttpResendClientLayer,
+  MailConsoleLayer,
+  ResendMailLayer,
+  withCartridgeLifecycle,
+} from "@app/runtime";
 
-export { type MailApi, MailError, type MailMessage, MailService } from "./service.js";
-export { MailConsoleLayer } from "./console.js";
 export {
   HttpResendClientLayer,
+  type MailApi,
+  MailConsoleLayer,
+  MailError,
+  type MailMessage,
+  MailService,
   type ResendClientApi,
   ResendClientService,
   ResendDeliveryError,
   ResendMailLayer,
-} from "./resend.js";
+} from "@app/runtime";
 
 const MailDriverLayer = Layer.unwrap(
   Effect.gen(function* () {

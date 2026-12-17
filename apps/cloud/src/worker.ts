@@ -12,11 +12,13 @@ import {
   routes,
 } from "@app/runtime";
 import { d1NotesRepositoryLayer } from "./cartridges/notes.js";
+import { r2StorageLayer } from "./cartridges/storage.js";
 import { mcpRouterLayer } from "@app/mcp/http";
 
-export interface ForgeWorkerEnv {
+export interface AppWorkerEnv {
   readonly ASSETS: Fetcher;
   readonly DB: D1Database;
+  readonly STORAGE: R2Bucket;
   readonly API_TOKEN?: string;
 }
 
@@ -46,7 +48,7 @@ const methodNotAllowed = (): Response =>
 
 const fetchAsset = async (
   request: Request,
-  env: ForgeWorkerEnv,
+  env: AppWorkerEnv,
   assetPath: string,
 ): Promise<Response | null> => {
   const assetUrl = new URL(`/${assetPath}`, request.url);
@@ -69,7 +71,7 @@ const withContentType = (response: Response, request: Request, assetPath: string
   });
 };
 
-const serveStaticAsset = async (request: Request, env: ForgeWorkerEnv): Promise<Response> => {
+const serveStaticAsset = async (request: Request, env: AppWorkerEnv): Promise<Response> => {
   if (request.method !== "GET" && request.method !== "HEAD") {
     return methodNotAllowed();
   }
@@ -101,20 +103,24 @@ const serveStaticAsset = async (request: Request, env: ForgeWorkerEnv): Promise<
   return withContentType(index, request, "index.html");
 };
 
-const makeServicesLayer = (env: ForgeWorkerEnv) =>
-  Layer.mergeAll(d1NotesRepositoryLayer(env.DB), HttpServer.layerServices);
+const makeServicesLayer = (env: AppWorkerEnv) =>
+  Layer.mergeAll(
+    d1NotesRepositoryLayer(env.DB),
+    r2StorageLayer(env.STORAGE),
+    HttpServer.layerServices,
+  );
 
-const makeAppLayer = (env: ForgeWorkerEnv) => {
+const makeAppLayer = (env: AppWorkerEnv) => {
   const services = Layer.mergeAll(makeServicesLayer(env), makeAuthConfigLayer(env.API_TOKEN));
   return Layer.mergeAll(routes, CorsMiddleware, AuthMiddleware, mcpRouterLayer).pipe(
     Layer.provideMerge(services),
   );
 };
 
-const buildWebHandler = (env: ForgeWorkerEnv) =>
+const buildWebHandler = (env: AppWorkerEnv) =>
   HttpRouter.toWebHandler(makeAppLayer(env), { disableLogger: true });
 
-export const handleFetch = async (request: Request, env: ForgeWorkerEnv): Promise<Response> => {
+export const handleFetch = async (request: Request, env: AppWorkerEnv): Promise<Response> => {
   const url = new URL(request.url);
   if (isApiPath(url.pathname)) {
     const { handler, dispose } = buildWebHandler(env);
@@ -127,4 +133,4 @@ export const fetch = handleFetch;
 
 export default {
   fetch: handleFetch,
-} satisfies ExportedHandler<ForgeWorkerEnv>;
+} satisfies ExportedHandler<AppWorkerEnv>;

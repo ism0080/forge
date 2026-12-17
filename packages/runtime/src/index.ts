@@ -20,8 +20,44 @@ export {
 } from "./cartridges/cartridge.js";
 export type { Cartridge } from "./cartridges/cartridge.js";
 
+// Cache port
+export { CacheService } from "./services/cache/service.js";
+export type { CacheApi } from "./services/cache/service.js";
+export { InMemoryCacheLayer, makeInMemoryCache } from "./services/cache/in-memory.js";
+export type { CacheEntry, CacheStore } from "./services/cache/in-memory.js";
+
+// Mail port
+export { type MailApi, MailError, type MailMessage, MailService } from "./services/mail/service.js";
+export { MailConsoleLayer } from "./services/mail/console.js";
+export {
+  HttpResendClientLayer,
+  type ResendClientApi,
+  ResendClientService,
+  ResendDeliveryError,
+  ResendMailLayer,
+} from "./services/mail/resend.js";
+
+// Rate-limit port
+export {
+  CacheRateLimitLayer,
+  RateLimitConfigLayer,
+  RateLimitConfigService,
+  RateLimitMiddleware,
+  RateLimitMiddlewareLayer,
+  RateLimitService,
+} from "./services/rate-limit/service.js";
+export type {
+  RateLimitApi,
+  RateLimitConfig,
+  RateLimitDecision,
+} from "./services/rate-limit/service.js";
+
 // Storage port
-export { StorageService } from "./services/storage/service.js";
+export {
+  cleanStorageKey,
+  normalizeStoragePrefix,
+  StorageService,
+} from "./services/storage/service.js";
 export type { StorageApi } from "./services/storage/service.js";
 
 // Notes port

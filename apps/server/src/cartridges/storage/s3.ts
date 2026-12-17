@@ -14,8 +14,12 @@ import {
 } from "effect";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import { StorageError, StorageNotFoundError } from "@app/core";
-import { type StorageApi, StorageService } from "@app/runtime";
-import { cleanKey } from "./keys.js";
+import {
+  cleanStorageKey,
+  normalizeStoragePrefix,
+  type StorageApi,
+  StorageService,
+} from "@app/runtime";
 
 export class S3ObjectStoreError extends Schema.TaggedError<
   S3ObjectStoreError,
@@ -39,7 +43,7 @@ export interface S3ObjectStoreApi {
 }
 
 export class S3ObjectStoreService extends Context.Service<S3ObjectStoreService, S3ObjectStoreApi>()(
-  "forge/S3ObjectStoreService",
+  "app/S3ObjectStoreService",
 ) {}
 
 export interface S3StorageConfig {
@@ -53,7 +57,7 @@ export interface S3StorageConfig {
 export class S3StorageConfigService extends Context.Service<
   S3StorageConfigService,
   S3StorageConfig
->()("forge/S3StorageConfigService") {}
+>()("app/S3StorageConfigService") {}
 
 const S3StorageConfigLayer = Layer.effect(
   S3StorageConfigService,
@@ -76,9 +80,6 @@ const S3StorageConfigLayer = Layer.effect(
 );
 
 const DELETE_BATCH_SIZE = 1000;
-
-const normalizePrefix = (prefix: string): string =>
-  prefix.length === 0 || prefix.endsWith("/") ? prefix : `${prefix}/`;
 
 const isNoSuchKey = (cause: unknown): boolean => Predicate.isTagged(cause, "NoSuchKey");
 
@@ -128,7 +129,7 @@ const makeObjectStore = Effect.gen(function* () {
     ): Effect.Effect<void, S3ObjectStoreError> =>
       putObjectOperation({
         Bucket: bucket,
-        Key: key,
+        Key: cleanStorageKey(key),
         Body: body,
         ContentType: contentType,
       }).pipe(
@@ -142,7 +143,7 @@ const makeObjectStore = Effect.gen(function* () {
       Effect.gen(function* () {
         const response = yield* getObjectOperation({
           Bucket: bucket,
-          Key: key,
+          Key: cleanStorageKey(key),
         }).pipe(Effect.mapError(toObjectStoreError("getObject", key)));
 
         const body = response.Body;
@@ -169,7 +170,7 @@ const makeObjectStore = Effect.gen(function* () {
         for (;;) {
           const response = yield* listObjectsV2Operation({
             Bucket: bucket,
-            Prefix: normalizePrefix(prefix),
+            Prefix: normalizeStoragePrefix(cleanStorageKey(prefix)),
             ContinuationToken: continuationToken,
           }).pipe(Effect.mapError(toObjectStoreError("listKeys", prefix)));
 
@@ -192,7 +193,7 @@ const makeObjectStore = Effect.gen(function* () {
   const deletePrefix = Effect.fn("S3ObjectStore.deletePrefix")(
     (prefix: string): Effect.Effect<void, S3ObjectStoreError> =>
       Effect.gen(function* () {
-        const normalizedPrefix = normalizePrefix(prefix);
+        const normalizedPrefix = normalizeStoragePrefix(cleanStorageKey(prefix));
         const keys = yield* listKeys(normalizedPrefix).pipe(
           Effect.mapError(
             (error) =>
@@ -207,13 +208,21 @@ const makeObjectStore = Effect.gen(function* () {
 
         for (let index = 0; index < keys.length; index += DELETE_BATCH_SIZE) {
           const batch = keys.slice(index, index + DELETE_BATCH_SIZE);
-          yield* deleteObjectsOperation({
+          const response = yield* deleteObjectsOperation({
             Bucket: bucket,
             Delete: { Objects: batch.map((key) => ({ Key: key })) },
-          }).pipe(
-            Effect.flatMap(() => Effect.void),
-            Effect.mapError(toObjectStoreError("deletePrefix", prefix)),
-          );
+          }).pipe(Effect.mapError(toObjectStoreError("deletePrefix", prefix)));
+
+          const errors = response.Errors ?? [];
+          if (errors.length > 0) {
+            const failedKeys = errors.map((error) => error.Key ?? "<unknown>");
+            return yield* new S3ObjectStoreError({
+              operation: "deletePrefix",
+              key: prefix,
+              notFound: false,
+              cause: new Error(`S3 deleteObjects failed for keys: ${failedKeys.join(", ")}`),
+            });
+          }
         }
       }),
   );
@@ -230,23 +239,21 @@ export const SdkS3ObjectStoreLayer: Layer.Layer<S3ObjectStoreService, Config.Con
   Layer.effect(S3ObjectStoreService, makeObjectStore).pipe(Layer.provide(S3RuntimeLive));
 
 const toStorageError =
-  (bucket: string, key: string) =>
+  (key: string) =>
   (error: S3ObjectStoreError): StorageError =>
     new StorageError({
       operation: error.operation,
-      bucket,
       key,
       cause: error,
     });
 
 const toGetObjectError =
-  (bucket: string, key: string) =>
+  (key: string) =>
   (error: S3ObjectStoreError): StorageError | StorageNotFoundError =>
     error.notFound
-      ? new StorageNotFoundError({ bucket, key })
+      ? new StorageNotFoundError({ key })
       : new StorageError({
           operation: error.operation,
-          bucket,
           key,
           cause: error,
         });
@@ -255,34 +262,29 @@ const make = Effect.gen(function* () {
   const store = yield* S3ObjectStoreService;
 
   const putObject = Effect.fn("Storage.putObject")(
-    (
-      bucket: string,
-      key: string,
-      body: Uint8Array,
-      contentType?: string,
-    ): Effect.Effect<void, StorageError> =>
+    (key: string, body: Uint8Array, contentType?: string): Effect.Effect<void, StorageError> =>
       store
-        .putObject(cleanKey(key), body, contentType)
-        .pipe(Effect.mapError(toStorageError(bucket, key))),
+        .putObject(cleanStorageKey(key), body, contentType)
+        .pipe(Effect.mapError(toStorageError(key))),
   );
 
   const getObject = Effect.fn("Storage.getObject")(
-    (bucket: string, key: string): Effect.Effect<Uint8Array, StorageError | StorageNotFoundError> =>
-      store.getObject(cleanKey(key)).pipe(Effect.mapError(toGetObjectError(bucket, key))),
+    (key: string): Effect.Effect<Uint8Array, StorageError | StorageNotFoundError> =>
+      store.getObject(cleanStorageKey(key)).pipe(Effect.mapError(toGetObjectError(key))),
   );
 
   const listKeys = Effect.fn("Storage.listKeys")(
-    (bucket: string, prefix: string): Effect.Effect<ReadonlyArray<string>, StorageError> =>
+    (prefix: string): Effect.Effect<ReadonlyArray<string>, StorageError> =>
       store
-        .listKeys(normalizePrefix(cleanKey(prefix)))
-        .pipe(Effect.mapError(toStorageError(bucket, prefix))),
+        .listKeys(normalizeStoragePrefix(cleanStorageKey(prefix)))
+        .pipe(Effect.mapError(toStorageError(prefix))),
   );
 
   const deletePrefix = Effect.fn("Storage.deletePrefix")(
-    (bucket: string, prefix: string): Effect.Effect<void, StorageError> =>
+    (prefix: string): Effect.Effect<void, StorageError> =>
       store
-        .deletePrefix(normalizePrefix(cleanKey(prefix)))
-        .pipe(Effect.mapError(toStorageError(bucket, prefix))),
+        .deletePrefix(normalizeStoragePrefix(cleanStorageKey(prefix)))
+        .pipe(Effect.mapError(toStorageError(prefix))),
   );
 
   return {

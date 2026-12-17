@@ -1,5 +1,6 @@
 import { describe, expect, it } from "@effect/vitest";
-import { Effect, Layer, Predicate } from "effect";
+import { ConfigProvider, Effect, Layer, Predicate } from "effect";
+import { FetchHttpClient } from "effect/http";
 import { StorageError, StorageNotFoundError } from "@app/core";
 import { StorageService } from "@app/runtime";
 import {
@@ -44,7 +45,7 @@ describe("S3 storage", () => {
 
       yield* Effect.gen(function* () {
         const storage = yield* StorageService;
-        yield* storage.putObject("sites", "../assets/./logo.png", body, "image/png");
+        yield* storage.putObject("../assets/./logo.png", body, "image/png");
       }).pipe(Effect.provide(layer));
 
       expect(calls).toHaveLength(1);
@@ -81,7 +82,7 @@ describe("S3 storage", () => {
 
       const error = yield* Effect.gen(function* () {
         const storage = yield* StorageService;
-        return yield* Effect.flip(storage.getObject("sites", "../etc/passwd"));
+        return yield* Effect.flip(storage.getObject("../etc/passwd"));
       }).pipe(Effect.provide(layer));
 
       expect(requestedKeys).toEqual(["etc/passwd"]);
@@ -118,8 +119,8 @@ describe("S3 storage", () => {
 
       const keys = yield* Effect.gen(function* () {
         const storage = yield* StorageService;
-        const result = yield* storage.listKeys("sites", "./sites/demo/");
-        yield* storage.deletePrefix("sites", "../sites/demo/");
+        const result = yield* storage.listKeys("./sites/demo/");
+        yield* storage.deletePrefix("../sites/demo/");
         return result;
       }).pipe(Effect.provide(layer));
 
@@ -129,7 +130,7 @@ describe("S3 storage", () => {
     }),
   );
 
-  it.effect("maps a generic port error to StorageError with operation and bucket", () =>
+  it.effect("maps a generic port error to StorageError with operation and key", () =>
     Effect.gen(function* () {
       const cause = new Error("network down");
       const layer = StorageOverS3Layer.pipe(
@@ -155,16 +156,78 @@ describe("S3 storage", () => {
 
       const error = yield* Effect.gen(function* () {
         const storage = yield* StorageService;
-        return yield* Effect.flip(storage.putObject("sites", "logo.png", new Uint8Array()));
+        return yield* Effect.flip(storage.putObject("logo.png", new Uint8Array()));
       }).pipe(Effect.provide(layer));
 
       expect(error).toBeInstanceOf(StorageError);
       expect(Predicate.isTagged(error, "StorageError")).toBe(true);
       expect(error.operation).toBe("putObject");
-      expect(error.bucket).toBe("sites");
       expect(error.key).toBe("logo.png");
     }),
   );
+
+  it.effect("deletePrefix fails when deleteObjects reports partial errors", () => {
+    const fakeFetch: typeof globalThis.fetch = async (input, init) => {
+      const request = input instanceof Request ? input : new Request(input, init);
+      const url = new URL(request.url);
+      if (request.method === "GET" && url.searchParams.get("list-type") === "2") {
+        return new Response(
+          `<?xml version="1.0" encoding="UTF-8"?>
+<ListBucketResult xmlns="http://s3.amazonaws.com/doc/2006-03-01/">
+  <Name>test-bucket</Name>
+  <Prefix>sites/demo/</Prefix>
+  <KeyCount>1</KeyCount>
+  <MaxKeys>1000</MaxKeys>
+  <IsTruncated>false</IsTruncated>
+  <Contents>
+    <Key>sites/demo/a.txt</Key>
+  </Contents>
+</ListBucketResult>`,
+          { status: 200, headers: { "content-type": "application/xml" } },
+        );
+      }
+      if (request.method === "POST" && url.searchParams.has("delete")) {
+        return new Response(
+          `<?xml version="1.0" encoding="UTF-8"?>
+<DeleteResult xmlns="http://s3.amazonaws.com/doc/2006-03-01/">
+  <Error>
+    <Key>sites/demo/a.txt</Key>
+    <Code>AccessDenied</Code>
+    <Message>Access Denied</Message>
+  </Error>
+</DeleteResult>`,
+          { status: 200, headers: { "content-type": "application/xml" } },
+        );
+      }
+      return new Response("unexpected request", { status: 500 });
+    };
+
+    const config = ConfigProvider.layer(
+      ConfigProvider.fromUnknown({
+        S3_BUCKET: "test-bucket",
+        S3_REGION: "us-east-1",
+        S3_ACCESS_KEY_ID: "test-key",
+        S3_SECRET_ACCESS_KEY: "test-secret",
+        S3_ENDPOINT: "https://s3.test",
+      }),
+    );
+    const layer = S3StorageLayer.pipe(Layer.provide(config));
+
+    return Effect.gen(function* () {
+      const error = yield* Effect.gen(function* () {
+        const storage = yield* StorageService;
+        return yield* Effect.flip(storage.deletePrefix("sites/demo/"));
+      }).pipe(Effect.provide(layer), Effect.provideService(FetchHttpClient.Fetch, fakeFetch));
+
+      expect(error).toBeInstanceOf(StorageError);
+      expect(error.operation).toBe("deletePrefix");
+      expect(error.key).toBe("sites/demo/");
+      expect(error.cause).toBeInstanceOf(S3ObjectStoreError);
+      if (error.cause instanceof S3ObjectStoreError) {
+        expect(String(error.cause.cause)).toContain("sites/demo/a.txt");
+      }
+    });
+  });
 
   it.effect("exports the storage cartridge and driver layers", () =>
     Effect.sync(() => {

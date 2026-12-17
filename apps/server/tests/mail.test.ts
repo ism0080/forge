@@ -68,7 +68,7 @@ describe("mail", () => {
       }).pipe(Effect.provide(ResendMailLayer.pipe(Layer.provide(fakeResendLayer))));
 
       expect(sent).toHaveLength(1);
-      expect(sent[0]?.from).toBe("forge@localhost");
+      expect(sent[0]?.from).toBe("app@localhost");
       expect(sent[0]?.message.to).toBe("recipient@example.com");
       expect(sent[0]?.message.subject).toBe("Resend subject");
       expect(sent[0]?.message.text).toBe("Body");

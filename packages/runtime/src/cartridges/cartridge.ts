@@ -45,10 +45,11 @@ export const optionalCartridge = <E, RIn>(
 const closeScopeBounded = (
   cartridgeName: string,
   scope: Scope.Closeable,
+  exit: Exit.Exit<unknown, unknown>,
   shutdownTimeout: Duration.Input,
 ): Effect.Effect<void> =>
   Effect.gen(function* () {
-    const closeFiber = yield* Effect.forkDetach(Scope.close(scope, Exit.void));
+    const closeFiber = yield* Effect.forkDetach(Scope.close(scope, exit));
     yield* Fiber.join(closeFiber).pipe(
       Effect.timeout(shutdownTimeout),
       Effect.catchCause((cause) =>
@@ -63,15 +64,10 @@ export const withCartridgeLifecycle = <ROut, E, RIn>(
 ): Cartridge<ROut, E, RIn> => {
   const layer = Layer.effectContext(
     Effect.gen(function* () {
-      const acquired = yield* Effect.acquireRelease(
-        Effect.gen(function* () {
-          const scope = yield* Scope.make("sequential");
-          const context = yield* Layer.buildWithScope(cartridge.layer, scope);
-          return { scope, context };
-        }),
-        ({ scope }) => closeScopeBounded(cartridge.name, scope, shutdownTimeout),
+      const scope = yield* Effect.acquireRelease(Scope.make("sequential"), (scope, exit) =>
+        closeScopeBounded(cartridge.name, scope, exit, shutdownTimeout),
       );
-      return acquired.context;
+      return yield* Layer.buildWithScope(cartridge.layer, scope);
     }),
   );
 

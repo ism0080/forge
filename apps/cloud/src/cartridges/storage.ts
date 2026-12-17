@@ -1,69 +1,75 @@
 import { StorageError, StorageNotFoundError } from "@app/core";
-import { type StorageApi, StorageService } from "@app/runtime";
+import {
+  cleanStorageKey,
+  normalizeStoragePrefix,
+  type StorageApi,
+  StorageService,
+} from "@app/runtime";
 import { Effect, Layer } from "effect";
 
 const DELETE_BATCH_SIZE = 1000;
 
 const toStorageError =
-  (operation: string, bucket: string, key: string) =>
+  (operation: string, key: string) =>
   (cause: unknown): StorageError =>
     new StorageError({
       operation,
-      bucket,
       key,
       cause,
     });
 
 const makeStorage = (bucket: R2Bucket): StorageApi => {
   const putObject = Effect.fn("Storage.putObject")((
-    bucketName: string,
     key: string,
     body: Uint8Array,
     contentType?: string,
   ): Effect.Effect<void, StorageError> => {
+    const storageKey = cleanStorageKey(key);
     const put = async (): Promise<void> => {
       if (contentType === undefined) {
-        await bucket.put(key, body);
+        await bucket.put(storageKey, body);
         return;
       }
-      await bucket.put(key, body, { httpMetadata: { contentType } });
+      await bucket.put(storageKey, body, { httpMetadata: { contentType } });
     };
     return Effect.tryPromise({
       try: put,
-      catch: toStorageError("putObject", bucketName, key),
+      catch: toStorageError("putObject", key),
     });
   });
 
   const getObject = Effect.fn("Storage.getObject")(
-    (
-      bucketName: string,
-      key: string,
-    ): Effect.Effect<Uint8Array, StorageError | StorageNotFoundError> =>
+    (key: string): Effect.Effect<Uint8Array, StorageError | StorageNotFoundError> =>
       Effect.gen(function* () {
+        const storageKey = cleanStorageKey(key);
         const object = yield* Effect.tryPromise({
-          try: () => bucket.get(key),
-          catch: toStorageError("getObject", bucketName, key),
+          try: () => bucket.get(storageKey),
+          catch: toStorageError("getObject", key),
         });
         if (object === null) {
-          return yield* new StorageNotFoundError({ bucket: bucketName, key });
+          return yield* new StorageNotFoundError({ key });
         }
         return yield* Effect.tryPromise({
           try: () => object.bytes(),
-          catch: toStorageError("getObject", bucketName, key),
+          catch: toStorageError("getObject", key),
         });
       }),
   );
 
   const listKeys = Effect.fn("Storage.listKeys")(
-    (bucketName: string, prefix: string): Effect.Effect<ReadonlyArray<string>, StorageError> =>
+    (prefix: string): Effect.Effect<ReadonlyArray<string>, StorageError> =>
       Effect.gen(function* () {
+        const normalizedPrefix = normalizeStoragePrefix(cleanStorageKey(prefix));
         const keys: Array<string> = [];
         let cursor: string | undefined;
         for (;;) {
-          const options: R2ListOptions = cursor === undefined ? { prefix } : { prefix, cursor };
+          const options: R2ListOptions =
+            cursor === undefined
+              ? { prefix: normalizedPrefix }
+              : { prefix: normalizedPrefix, cursor };
           const page = yield* Effect.tryPromise({
             try: () => bucket.list(options),
-            catch: toStorageError("listKeys", bucketName, prefix),
+            catch: toStorageError("listKeys", prefix),
           });
           for (const object of page.objects) {
             keys.push(object.key);
@@ -78,11 +84,10 @@ const makeStorage = (bucket: R2Bucket): StorageApi => {
   );
 
   const deletePrefix = Effect.fn("Storage.deletePrefix")(
-    (bucketName: string, prefix: string): Effect.Effect<void, StorageError> =>
+    (prefix: string): Effect.Effect<void, StorageError> =>
       Effect.gen(function* () {
-        const normalizedPrefix =
-          prefix.length === 0 || prefix.endsWith("/") ? prefix : `${prefix}/`;
-        const keys = yield* listKeys(bucketName, normalizedPrefix);
+        const normalizedPrefix = normalizeStoragePrefix(cleanStorageKey(prefix));
+        const keys = yield* listKeys(normalizedPrefix);
         for (let index = 0; index < keys.length; index += DELETE_BATCH_SIZE) {
           const batch = keys.slice(index, index + DELETE_BATCH_SIZE);
           const deleteBatch = async (): Promise<void> => {
@@ -90,7 +95,7 @@ const makeStorage = (bucket: R2Bucket): StorageApi => {
           };
           yield* Effect.tryPromise({
             try: deleteBatch,
-            catch: toStorageError("deletePrefix", bucketName, prefix),
+            catch: toStorageError("deletePrefix", prefix),
           });
         }
       }),
@@ -104,5 +109,7 @@ const makeStorage = (bucket: R2Bucket): StorageApi => {
   } satisfies StorageApi;
 };
 
-export const makeR2StorageLayer = (bucket: R2Bucket): Layer.Layer<StorageService> =>
+export const r2StorageLayer = (bucket: R2Bucket): Layer.Layer<StorageService> =>
   Layer.sync(StorageService, () => makeStorage(bucket));
+
+export const makeR2StorageLayer = r2StorageLayer;

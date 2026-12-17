@@ -19,7 +19,7 @@ export interface ResendClientApi {
 }
 
 export class ResendClientService extends Context.Service<ResendClientService, ResendClientApi>()(
-  "forge/ResendClientService",
+  "app/ResendClientService",
 ) {}
 
 interface ResendConfig {
@@ -28,13 +28,13 @@ interface ResendConfig {
 }
 
 class ResendConfigService extends Context.Service<ResendConfigService, ResendConfig>()(
-  "forge/ResendConfigService",
+  "app/ResendConfigService",
 ) {}
 
 const ResendConfigLayer = Layer.effect(
   ResendConfigService,
   Effect.gen(function* () {
-    const from = yield* Config.String("MAIL_FROM").pipe(Config.withDefault("forge@localhost"));
+    const from = yield* Config.String("MAIL_FROM").pipe(Config.withDefault("app@localhost"));
     const apiKey = yield* Config.option(Config.Redacted("RESEND_API_KEY"));
     return { from, apiKey };
   }).pipe(Effect.orDie),

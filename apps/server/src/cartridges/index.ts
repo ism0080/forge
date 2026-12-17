@@ -10,8 +10,13 @@ export type { Cartridge } from "@app/runtime";
 
 export { NodeServicesCartridge } from "./app/index.js";
 
-export { CacheService, InMemoryCacheLayer, cacheCartridge } from "./cache/index.js";
-export type { CacheApi } from "./cache/index.js";
+export {
+  CacheService,
+  InMemoryCacheLayer,
+  cacheCartridge,
+  makeInMemoryCache,
+} from "./cache/index.js";
+export type { CacheApi, CacheEntry, CacheStore } from "./cache/index.js";
 
 export {
   SqliteNotesRepositoryLayer,
@@ -34,7 +39,16 @@ export {
 } from "./http/index.js";
 export type { RateLimitApi, RateLimitConfig, RateLimitDecision } from "./http/index.js";
 
-export { MailConsoleLayer, MailError, MailService, mailCartridge } from "./mail/index.js";
-export type { MailApi, MailMessage } from "./mail/index.js";
+export {
+  HttpResendClientLayer,
+  MailConsoleLayer,
+  MailError,
+  MailService,
+  ResendClientService,
+  ResendDeliveryError,
+  ResendMailLayer,
+  mailCartridge,
+} from "./mail/index.js";
+export type { MailApi, MailMessage, ResendClientApi } from "./mail/index.js";
 
 export { LocalFileStorageLayer, storageCartridge } from "./storage/index.js";

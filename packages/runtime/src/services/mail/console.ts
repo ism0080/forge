@@ -8,12 +8,12 @@ interface MailConsoleConfig {
 class MailConsoleConfigService extends Context.Service<
   MailConsoleConfigService,
   MailConsoleConfig
->()("forge/MailConsoleConfigService") {}
+>()("app/MailConsoleConfigService") {}
 
 const MailConsoleConfigLayer = Layer.effect(
   MailConsoleConfigService,
   Effect.gen(function* () {
-    const from = yield* Config.String("MAIL_FROM").pipe(Config.withDefault("forge@localhost"));
+    const from = yield* Config.String("MAIL_FROM").pipe(Config.withDefault("app@localhost"));
     return { from };
   }),
 );

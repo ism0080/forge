@@ -84,8 +84,8 @@ export const AppStack = (config: AppCloudConfig = {}) => {
 
       const workerEnv =
         resolved.apiToken === undefined
-          ? { DB: database }
-          : { DB: database, API_TOKEN: resolved.apiToken };
+          ? { DB: database, STORAGE: bucket }
+          : { DB: database, STORAGE: bucket, API_TOKEN: resolved.apiToken };
 
       const worker = yield* Cloudflare.Worker(APP_CONFIG.cloud.workerName, {
         name: resolved.workerName,

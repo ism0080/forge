@@ -57,9 +57,7 @@ const StaticLive = Layer.unwrap(
 
 const MiddlewareLive = Layer.unwrap(
   Effect.gen(function* () {
-    const disabledValue = yield* Config.String("FORGE_DISABLED_CARTRIDGES").pipe(
-      Config.withDefault(""),
-    );
+    const disabledValue = yield* Config.String("DISABLED_CARTRIDGES").pipe(Config.withDefault(""));
     const disabled = new Set(parseDisabledCartridges(disabledValue));
     return Layer.mergeAll(
       CorsMiddleware,

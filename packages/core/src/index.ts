@@ -49,20 +49,6 @@ export const DeleteNoteResponseSchema = Schema.Struct({
 });
 export type DeleteNoteResponse = Schema.Schema.Type<typeof DeleteNoteResponseSchema>;
 
-export const S3ObjectRefSchema = Schema.Struct({
-  bucket: Schema.String,
-  key: Schema.String,
-});
-export type S3ObjectRef = Schema.Schema.Type<typeof S3ObjectRefSchema>;
-
-export const PutObjectInputSchema = Schema.Struct({
-  bucket: Schema.String,
-  key: Schema.String,
-  body: Schema.Uint8Array,
-  contentType: Schema.optional(Schema.String),
-});
-export type PutObjectInput = Schema.Schema.Type<typeof PutObjectInputSchema>;
-
 export class NoteNotFoundError extends Schema.TaggedError<
   NoteNotFoundError,
   { readonly brand: unique symbol }
@@ -91,7 +77,6 @@ export class StorageError extends Schema.TaggedError<
   { readonly brand: unique symbol }
 >()("StorageError", {
   operation: Schema.String,
-  bucket: Schema.String,
   key: Schema.String,
   cause: Schema.Defect(),
 }) {}
@@ -100,7 +85,6 @@ export class StorageNotFoundError extends Schema.TaggedError<
   StorageNotFoundError,
   { readonly brand: unique symbol }
 >()("StorageNotFoundError", {
-  bucket: Schema.String,
   key: Schema.String,
 }) {}
 

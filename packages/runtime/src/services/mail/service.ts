@@ -19,4 +19,4 @@ export interface MailApi {
   readonly send: (message: MailMessage) => Effect.Effect<void, MailError>;
 }
 
-export class MailService extends Context.Service<MailService, MailApi>()("forge/MailService") {}
+export class MailService extends Context.Service<MailService, MailApi>()("app/MailService") {}
