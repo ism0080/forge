@@ -2,7 +2,7 @@
 
 import { Effect, Layer, Option, Redacted, Schema } from "effect";
 import { FetchHttpClient, HttpRouter, HttpServer } from "effect/http";
-import { SiteId } from "@ism0080/forge-core";
+import { SiteId } from "@app/core";
 import {
   AppConfigService,
   CorsMiddleware,
@@ -12,7 +12,7 @@ import {
   routes,
   WebhookConfigService,
   WebhookForwardingLive,
-} from "@ism0080/forge-runtime";
+} from "@app/runtime";
 import * as dbCartridges from "./cartridges/db.js";
 import * as jobCartridges from "./cartridges/jobs.js";
 import * as storageCartridges from "./cartridges/storage.js";

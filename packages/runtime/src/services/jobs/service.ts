@@ -5,8 +5,8 @@ import {
   JobInvalidInputError,
   JobNotFoundError,
   SiteId,
-} from "@ism0080/forge-core";
-import type { JobDefinition } from "@ism0080/forge-core";
+} from "@app/core";
+import type { JobDefinition } from "@app/core";
 import { Context, Effect, Schema } from "effect";
 
 type JobPayload = Schema.Schema.Type<typeof Schema.Json>;

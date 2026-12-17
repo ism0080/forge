@@ -1,7 +1,7 @@
 import { DatabaseSync } from "node:sqlite";
 import type { StatementSync } from "node:sqlite";
 import { Cause, Config, Context, Duration, Effect, Exit, Layer, RcMap, Scope } from "effect";
-import { DbOperationError } from "@ism0080/forge-core";
+import { DbOperationError } from "@app/core";
 
 export interface SiteDb {
   readonly db: DatabaseSync;

@@ -11,7 +11,7 @@ import {
   type SchemaRowData,
   SchemaRowNotFoundError,
   SiteId,
-} from "@ism0080/forge-core";
+} from "@app/core";
 import {
   DbEventsService,
   type SchemaApi,
@@ -21,7 +21,7 @@ import {
   type SchemaRowError,
   type SchemaRowUpdateInput,
   SchemaService,
-} from "@ism0080/forge-runtime";
+} from "@app/runtime";
 import { DbClockLayer, DbClockService, parseLimit, randomId, siteStorageKey } from "./shared.js";
 import { prepareStatement, runInTransaction, SiteConnectionsService } from "./sqlite-connection.js";
 import type { SiteDb } from "./sqlite-connection.js";

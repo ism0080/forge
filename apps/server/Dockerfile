@@ -18,9 +18,8 @@ COPY packages/cli/package.json packages/cli/package.json
 COPY packages/mcp/package.json packages/mcp/package.json
 COPY packages/sdk/package.json packages/sdk/package.json
 COPY packages/oxlint-plugin/package.json packages/oxlint-plugin/package.json
-COPY packages/vite-plugin/package.json packages/vite-plugin/package.json
 
-RUN nub install --frozen-lockfile --filter @ism0080/forge-server... --include-workspace-root
+RUN nub install --frozen-lockfile --filter @app/server... --include-workspace-root
 
 FROM deps AS build
 
@@ -31,9 +30,9 @@ COPY packages/core packages/core
 COPY packages/runtime packages/runtime
 COPY apps/server apps/server
 
-RUN nub run --filter @ism0080/forge-core build
-RUN nub run --filter @ism0080/forge-runtime build
-RUN nub run --filter @ism0080/forge-server build
+RUN nub run --filter @app/core build
+RUN nub run --filter @app/runtime build
+RUN nub run --filter @app/server build
 
 # Runtime only needs the emitted JS. Type declarations, declaration/source maps
 # and incremental build info are compile-time artifacts we can drop.
@@ -53,7 +52,6 @@ COPY packages/cli/package.json packages/cli/package.json
 COPY packages/mcp/package.json packages/mcp/package.json
 COPY packages/sdk/package.json packages/sdk/package.json
 COPY packages/oxlint-plugin/package.json packages/oxlint-plugin/package.json
-COPY packages/vite-plugin/package.json packages/vite-plugin/package.json
 
 # nub 0.9.0 links node_modules into a per-user virtual store via absolute
 # symlinks. Build that store under the node user's home so the runtime (which
@@ -61,7 +59,7 @@ COPY packages/vite-plugin/package.json packages/vite-plugin/package.json
 ENV HOME=/home/node
 ENV XDG_CACHE_HOME=/home/node/.cache
 
-RUN nub install --prod --frozen-lockfile --ignore-scripts --filter @ism0080/forge-server...
+RUN nub install --prod --frozen-lockfile --ignore-scripts --filter @app/server...
 
 FROM node:26-alpine AS runtime
 

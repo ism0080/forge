@@ -7,8 +7,8 @@ export {
   optionalCartridge,
   parseDisabledCartridges,
   withCartridgeLifecycle,
-} from "@ism0080/forge-runtime";
-export type { Cartridge } from "@ism0080/forge-runtime";
+} from "@app/runtime";
+export type { Cartridge } from "@app/runtime";
 
 export { AppConfigCartridge, NodeServicesCartridge } from "./app/index.js";
 

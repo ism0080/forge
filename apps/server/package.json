@@ -1,5 +1,5 @@
 {
-  "name": "@ism0080/forge-server",
+  "name": "@app/server",
   "version": "0.3.6",
   "private": true,
   "type": "module",
@@ -12,10 +12,10 @@
     "start": "node dist/main.js"
   },
   "dependencies": {
+    "@app/core": "workspace:*",
+    "@app/runtime": "workspace:*",
     "@distilled.cloud/s3": "1.0.0-rc.23",
     "@effect/platform-node": "4.2.1",
-    "@ism0080/forge-core": "workspace:*",
-    "@ism0080/forge-runtime": "workspace:*",
     "effect": "4.2.1",
     "varlock": "^1.19.0"
   },

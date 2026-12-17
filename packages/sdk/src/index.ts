@@ -10,19 +10,19 @@ import type {
   SchemaRowData,
   UploadInput,
   WebhookSendInput,
-} from "@ism0080/forge-core";
+} from "@app/core";
 import {
   CollectionId,
   DbChangeEventSchema,
   DocumentId,
   SchemaRowChangeEventSchema,
   SiteId,
-} from "@ism0080/forge-core";
+} from "@app/core";
 import { Effect, Option, Predicate, Schema } from "effect";
 import type { Mutable } from "effect/Types";
 import { FetchHttpClient } from "effect/http";
 import { HttpApiClient } from "effect/http-api";
-import { Api } from "@ism0080/forge-core/api";
+import { Api } from "@app/core/api";
 import { getTableColumns, getTableName } from "drizzle-orm";
 import type { AnySQLiteTable } from "drizzle-orm/sqlite-core";
 

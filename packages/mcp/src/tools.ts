@@ -1,6 +1,6 @@
-import { Api } from "@ism0080/forge-core/api";
-import { projectMcpTools } from "@ism0080/forge-core/capabilities";
-import type { McpToolDefinition } from "@ism0080/forge-core/capabilities";
+import { Api } from "@app/core/api";
+import { projectMcpTools } from "@app/core/capabilities";
+import type { McpToolDefinition } from "@app/core/capabilities";
 import { Effect, Option, Predicate, Schema } from "effect";
 import { FetchHttpClient, HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
 import type { Mutable } from "effect/Types";

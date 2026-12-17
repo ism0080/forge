@@ -1,4 +1,4 @@
-import { StorageError, StorageNotFoundError } from "@ism0080/forge-core";
+import { StorageError, StorageNotFoundError } from "@app/core";
 import { Context, Effect } from "effect";
 
 export interface StorageApi {

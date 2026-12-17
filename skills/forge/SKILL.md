@@ -1,6 +1,6 @@
 ---
 name: forge
-description: Helps develop, configure, and deploy sites in the Forge monorepo. Use for forge.json, the Forge CLI (including MCP and Cloudflare commands), Vite plugin, SDK (documents, typed Drizzle tables, uploads, webhooks, jobs), error handling, migrations, local registry installation, site deployment, or the apps/web living PWA reference.
+description: Helps develop and configure apps in the Forge monorepo. Use for forge.json, the Forge CLI (including MCP and Cloudflare commands), SDK (documents, typed Drizzle tables, uploads, webhooks, jobs), error handling, migrations, or the apps/web living PWA reference.
 ---
 
 # Forge
@@ -8,9 +8,8 @@ description: Helps develop, configure, and deploy sites in the Forge monorepo. U
 ## Quick start
 
 1. Start the local stack: `docker compose up --build`
-2. Create config: `forge init <site-id>`
+2. Configure `forge.json` at the project root
 3. Build the site
-4. Deploy: `forge deploy`
 
 Services: API at `http://localhost:8787`, NGINX at `http://localhost:8880`.
 
@@ -19,11 +18,11 @@ Services: API at `http://localhost:8787`, NGINX at `http://localhost:8880`.
 Forge shares one runtime and `HttpApi` contract across two adapters:
 
 - `apps/server`: Node adapter (`NodeHttpServer`, `node:sqlite`, local-file storage, `varlock`, domain-colocated cartridges for db/jobs/storage/webhook).
-- `apps/cloud`: Cloudflare adapter — Alchemy 2 stack with R2, D1, Worker, and Cron Trigger wired to `@ism0080/forge-runtime`.
+- `apps/cloud`: Cloudflare adapter — Alchemy 2 stack with R2, D1, Worker, and Cron Trigger wired to `@app/runtime`.
 - `apps/web`: living, typechecked, linted, and tested React 19 PWA reference app (replaces the old unchecked `pwa` template); use it for TanStack Router/Query, Tailwind v4, shadcn/ui, and Drizzle examples.
-- `packages/core`: shared schemas, `HttpApi` (`@ism0080/forge-core/api`), and MCP/CLI capability projections.
+- `packages/core`: shared schemas, `HttpApi` (`@app/core/api`), and MCP/CLI capability projections.
 - `packages/runtime`: runtime-agnostic ports, `HttpApiBuilder` handlers, `routes`, CORS, and typed `Cartridge` primitives.
-- `packages/sdk`, `packages/mcp`, `packages/cli`, `packages/vite-plugin`, `packages/oxlint-plugin`.
+- `packages/sdk`, `packages/mcp`, `packages/cli`, `packages/oxlint-plugin`.
 
 ## Workflows
 
@@ -43,32 +42,10 @@ Forge shares one runtime and `HttpApi` contract across two adapters:
 }
 ```
 
-Generate it with the CLI:
-
-```bash
-forge init demo
-```
-
-`forge init <name>` scaffolds the minimal floor: `forge.json`, `vite.config.ts`, `tsconfig.json`, `oxlint.config.ts`, `lefthook.yml`, `index.html`, and `src/main.ts`. For a complete React PWA, copy patterns from `apps/web` rather than expecting a full PWA scaffold.
-
-### Decide whether to use the Vite plugin
-
-Use `@ism0080/forge-vite-plugin` when the site is a Vite app and you want `virtual:forge` to inject config values at build time.
-
-Do **not** use it for plain static sites or non-Vite build tools.
-
-```ts
-import { forgePlugin } from "@ism0080/forge-vite-plugin";
-
-export default {
-  plugins: [forgePlugin()],
-};
-```
-
 ### Use the SDK
 
 ```ts
-import { createClient } from "@ism0080/forge-sdk";
+import { createClient } from "@app/sdk";
 
 const client = createClient({
   baseUrl: "http://localhost:8787",
@@ -183,19 +160,19 @@ export default defineConfig({
 });
 ```
 
-Set `database.migrations` in `forge.json`, then generate and deploy:
+Set `database.migrations` in `forge.json`, then generate and apply migrations:
 
 ```bash
 pnpm drizzle-kit generate
-forge deploy
+forge db push
 ```
 
-`forge deploy` applies pending migrations before uploading assets. A migration failure prevents asset deployment. Migration IDs come from paths under the configured directory, files are ordered lexicographically, and applied migration files must remain unchanged and present. Use `forge db push` to apply migrations without deploying assets.
+Migration IDs come from paths under the configured directory, files are ordered lexicographically, and applied migration files must remain unchanged and present.
 
 Pass the Drizzle table object to the SDK for inferred types and SQLite value conversion:
 
 ```ts
-import { createClient } from "@ism0080/forge-sdk";
+import { createClient } from "@app/sdk";
 import { todos } from "./db/schema";
 
 const client = createClient({ baseUrl: apiBaseUrl, siteId });
@@ -221,37 +198,9 @@ Current table operations are `get`, `insert`, `update`, `delete`, and `subscribe
 
 Drizzle tables and `client.db.collection()` both use the same per-site SQLite database.
 
-### Install from the local registry
-
-The monorepo publishes to `http://localhost:4873`.
-
-```bash
-pnpm add @ism0080/forge-sdk --registry http://localhost:4873
-```
-
-Or add to `.npmrc`:
-
-```ini
-@ism0080:registry=http://localhost:4873
-```
-
-### Deploy a site
-
-```bash
-forge deploy
-```
-
-Or without `forge.json`:
-
-```bash
-forge deploy ./dist demo
-```
-
-Positional deployment does not load `database.migrations`; use `forge.json` for migration-aware deployments.
-
 ### Deploy to Cloudflare
 
-The Cloudflare adapter lives in `apps/cloud`: an Alchemy 2 stack provisioning R2, D1, a Worker, and a Cron Trigger wired to `@ism0080/forge-runtime`.
+The Cloudflare adapter lives in `apps/cloud`: an Alchemy 2 stack provisioning R2, D1, a Worker, and a Cron Trigger wired to `@app/runtime`.
 
 ```bash
 forge cloud plan
@@ -262,22 +211,21 @@ forge cloud dev
 
 `--stack` (alias `--config`) defaults to `./alchemy.run.ts`, and `--stage` selects the Alchemy stage. Both fall back to `cloud.stack` / `cloud.stage` in `forge.json`.
 
-`forge cloud deploy` hosts the Forge API itself (Worker, R2, D1, Cron Trigger) — it does not deploy a site's assets. To run a site on Cloudflare, point the site's `apiBaseUrl` at the Worker URL and `forge deploy` as usual: assets upload through the API into R2, and the Worker serves them at `/s/<siteId>/` with SPA fallback, the same contract as the Node adapter. Every asset request invokes Worker code that fetches from R2, and the `/s/<siteId>/` base path applies.
+`forge cloud deploy` hosts the Forge API itself (Worker, R2, D1, Cron Trigger) - it does not deploy a site's assets. To run a site on Cloudflare, point the site's `apiBaseUrl` at the Worker URL: assets upload through the API into R2, and the Worker serves them at `/s/<siteId>/` with SPA fallback, the same contract as the Node adapter. Every asset request invokes Worker code that fetches from R2, and the `/s/<siteId>/` base path applies.
 
 ### Build a PWA
 
-`forge init` scaffolds the minimal floor, not a full PWA. Assemble the PWA by copying from `apps/web` (the living reference):
+Assemble the PWA by copying from `apps/web` (the living reference):
 
-- `vite.config.ts` — `forgePlugin()` plus Tailwind v4 and vite-plugin-pwa.
-- Router basepath wiring — TanStack Router mounted at `basePath` from `virtual:forge`.
-- `src/db/schema.ts` — Drizzle tables with Forge's four managed columns (`id`, `version`, `createdAt`, `updatedAt`).
+- `vite.config.ts` - Tailwind v4 and vite-plugin-pwa.
+- `src/db/schema.ts` - Drizzle tables with Forge's four managed columns (`id`, `version`, `createdAt`, `updatedAt`).
 - `forge.json` with `"database": { "migrations": "drizzle" }` and `"entry": "dist"`.
 
-Then `pnpm build` and `forge deploy`; migrations apply before assets upload.
+Then `pnpm build` and `forge db push`.
 
 ### Use the MCP server
 
-`forge mcp` starts a stdio MCP server projected from `@ism0080/forge-core/api` and backed by `@ism0080/forge-mcp`. Tools mirror the HTTP API capabilities (health, documents, tables, jobs, sites, plugins, uploads, webhooks).
+`forge mcp` starts a stdio MCP server projected from `@app/core/api` and backed by `@app/mcp`. Tools mirror the HTTP API capabilities (health, documents, tables, jobs, sites, plugins, uploads, webhooks).
 
 ```bash
 forge mcp

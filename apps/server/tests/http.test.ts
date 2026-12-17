@@ -1,25 +1,21 @@
 import { describe, expect, it } from "@effect/vitest";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { ConfigProvider, Context, Effect, Layer, Schema } from "effect";
-import {
-  DbCreateResponseSchema,
-  JobListResponseSchema,
-  JobResponseSchema,
-} from "@ism0080/forge-core";
+import { DbCreateResponseSchema, JobListResponseSchema, JobResponseSchema } from "@app/core";
 import { FetchHttpClient, HttpPlatform } from "effect/http";
 import * as Etag from "effect/http/Etag";
 import * as HttpRouter from "effect/http/HttpRouter";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { AppConfigLayer } from "@ism0080/forge-runtime";
-import { WebhookConfigLayer } from "@ism0080/forge-runtime";
-import { routes } from "@ism0080/forge-runtime";
-import { DbEventsInMemoryLayer } from "@ism0080/forge-runtime";
+import { AppConfigLayer } from "@app/runtime";
+import { WebhookConfigLayer } from "@app/runtime";
+import { routes } from "@app/runtime";
+import { DbEventsInMemoryLayer } from "@app/runtime";
 import { SchemaServiceLayer } from "../src/cartridges/db/schema-service.js";
 import { SiteConnectionsLayer } from "../src/cartridges/db/sqlite-connection.js";
 import { SqliteDatabaseLayer } from "../src/cartridges/db/sqlite.js";
-import { JobForwarderService } from "@ism0080/forge-runtime";
+import { JobForwarderService } from "@app/runtime";
 import { JobsServiceLayer } from "../src/cartridges/jobs/service.js";
 import { LocalFileStorageLayer } from "../src/cartridges/storage/local-file.js";
 

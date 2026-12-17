@@ -1,9 +1,9 @@
 import { describe, expect, it } from "@effect/vitest";
 import { Effect, Layer, Schema } from "effect";
 import { HttpClient, HttpClientResponse } from "effect/http";
-import { JobDefinitionSchema } from "@ism0080/forge-core";
-import { WebhookConfigService } from "@ism0080/forge-runtime";
-import { JobForwarderService, JobForwarderWebhookLayer } from "@ism0080/forge-runtime";
+import { JobDefinitionSchema } from "@app/core";
+import { WebhookConfigService } from "@app/runtime";
+import { JobForwarderService, JobForwarderWebhookLayer } from "@app/runtime";
 
 const job = Schema.decodeSync(JobDefinitionSchema)({
   id: "job-1",

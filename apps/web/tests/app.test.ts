@@ -43,7 +43,7 @@ describe("notes table schema", () => {
 });
 
 describe("forge.json config", () => {
-  it("declares the @ism0080/forge-web site", () => {
+  it("declares the @app/web site", () => {
     expect(forgeConfig.siteId).toBe("web");
     expect(forgeConfig.entry).toBe("dist");
     expect(forgeConfig.apiBaseUrl).toBe("http://localhost:8787");

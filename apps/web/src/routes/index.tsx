@@ -71,8 +71,7 @@ function Home() {
           {isLoading && <p className="text-sm text-muted-foreground">Loading...</p>}
           {error && (
             <p className="text-sm text-destructive">
-              Could not reach the Forge database. Run `forge db push` or `forge deploy` to apply the
-              notes migration.
+              Could not reach the Forge database. Run `forge db push` to apply the notes migration.
             </p>
           )}
 

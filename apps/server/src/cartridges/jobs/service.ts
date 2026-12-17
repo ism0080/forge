@@ -10,8 +10,8 @@ import {
   JobInvalidInputError,
   JobNotFoundError,
   SiteId,
-} from "@ism0080/forge-core";
-import type { JobDefinition } from "@ism0080/forge-core";
+} from "@app/core";
+import type { JobDefinition } from "@app/core";
 import {
   type JobCreateInput,
   type JobError,
@@ -20,7 +20,7 @@ import {
   JobsService,
   type JobUpdateInput,
   nextCronRunFromExpression,
-} from "@ism0080/forge-runtime";
+} from "@app/runtime";
 import { DbClockLayer, DbClockService, randomId, siteStorageKey } from "../db/shared.js";
 import { prepareStatement, SiteConnectionsService } from "../db/sqlite-connection.js";
 import type { SiteDb } from "../db/sqlite-connection.js";

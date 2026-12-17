@@ -1,14 +1,14 @@
 // @ts-nocheck
-import { worker } from "@ism0080/forge-cloud";
+import { worker } from "@app/cloud";
 import { stack } from "../../../apps/cloud/src/index";
-import { handler } from "@ism0080/forge-cloud/worker";
+import { handler } from "@app/cloud/worker";
 
 export const staticCloudImports = { worker, stack, handler };
 
-export { worker as workerFromCloud } from "@ism0080/forge-cloud";
+export { worker as workerFromCloud } from "@app/cloud";
 
 export * from "../../../apps/cloud/src/index";
 
-export const dynamicCloudImport = () => import("@ism0080/forge-cloud");
+export const dynamicCloudImport = () => import("@app/cloud");
 
 export const relativeDynamicCloudImport = () => import("../../../apps/cloud/src/index");

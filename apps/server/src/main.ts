@@ -3,7 +3,7 @@ import { createServer } from "node:http";
 import { NodeHttpServer, NodeRuntime } from "@effect/platform-node";
 import { Config, Effect, Layer } from "effect";
 import { HttpRouter } from "effect/http";
-import { CorsMiddleware, routes, serverConfig } from "@ism0080/forge-runtime";
+import { CorsMiddleware, routes, serverConfig } from "@app/runtime";
 import {
   AppConfigCartridge,
   cacheCartridge,

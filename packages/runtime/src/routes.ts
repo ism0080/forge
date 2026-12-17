@@ -1,5 +1,5 @@
 import { HttpApiBuilder } from "effect/http-api";
-import { Api } from "@ism0080/forge-core/api";
+import { Api } from "@app/core/api";
 import { handlers } from "./handlers.js";
 import { Layer } from "effect";
 

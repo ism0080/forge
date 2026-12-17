@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
-import { Api } from "@ism0080/forge-core/api";
-import { projectMcpTools } from "@ism0080/forge-core/capabilities";
-import type { McpToolDefinition } from "@ism0080/forge-core/capabilities";
+import { Api } from "@app/core/api";
+import { projectMcpTools } from "@app/core/capabilities";
+import type { McpToolDefinition } from "@app/core/capabilities";
 import { Schema } from "effect";
 import type { Mutable } from "effect/Types";
 import { HttpApi, HttpApiEndpoint, HttpApiGroup } from "effect/http-api";

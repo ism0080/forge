@@ -1,7 +1,7 @@
 import { describe, expect, it } from "@effect/vitest";
 import { Effect, Layer, Predicate } from "effect";
-import { StorageError, StorageNotFoundError } from "@ism0080/forge-core";
-import { StorageService } from "@ism0080/forge-runtime";
+import { StorageError, StorageNotFoundError } from "@app/core";
+import { StorageService } from "@app/runtime";
 import {
   S3ObjectStoreError,
   S3ObjectStoreService,

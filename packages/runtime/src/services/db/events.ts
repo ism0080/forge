@@ -1,4 +1,4 @@
-import type { DbChangeEvent, SchemaRowChangeEvent } from "@ism0080/forge-core";
+import type { DbChangeEvent, SchemaRowChangeEvent } from "@app/core";
 import { Context, Effect, Layer, Predicate, PubSub, Stream } from "effect";
 
 export type ForgeDbEvent = DbChangeEvent | SchemaRowChangeEvent;

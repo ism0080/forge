@@ -1,5 +1,5 @@
 import { Config, Effect, Layer } from "effect";
-import { cartridgeFromLayer, withCartridgeLifecycle } from "@ism0080/forge-runtime";
+import { cartridgeFromLayer, withCartridgeLifecycle } from "@app/runtime";
 import { MailConsoleLayer } from "./console.js";
 import { HttpResendClientLayer, ResendMailLayer } from "./resend.js";
 

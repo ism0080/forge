@@ -19,68 +19,25 @@ Fields:
 - `entry` (string, required): folder to deploy, relative to project root
 - `apiBaseUrl` (string, required): Forge API base URL
 - `spa` (boolean, optional, default `true`): serve `index.html` on route misses
-- `database.migrations` (string, optional): directory of Drizzle SQL migrations applied by `forge deploy` / `forge db push`
+- `database.migrations` (string, optional): directory of Drizzle SQL migrations applied by `forge db push`
 - `cloud` (object, optional): defaults for `forge cloud` (`stack`, `stage`, `workerName`, `bucketName`, `databaseName`, `migrations`, `assetsDirectory`)
 
 Override the API base URL with the environment variable `FORGE_API_BASE_URL`.
 
-`forge init <name>` scaffolds the minimal floor (`forge.json`, `vite.config.ts`, `tsconfig.json`, `oxlint.config.ts`, `lefthook.yml`, `index.html`, `src/main.ts`). For the complete React 19 PWA reference — TanStack Router/Query, Tailwind CSS v4, shadcn/ui, vite-plugin-pwa, and Drizzle — see `apps/web` in the Forge monorepo.
-
-## Vite plugin
-
-Install:
-
-```bash
-pnpm add @ism0080/forge-vite-plugin
-```
-
-Add to `vite.config.ts`:
-
-```ts
-import { defineConfig } from "vite";
-import { forgePlugin } from "@ism0080/forge-vite-plugin";
-
-export default defineConfig({
-  plugins: [forgePlugin()],
-});
-```
-
-Use the virtual module in application code:
-
-```ts
-import { apiBaseUrl, baseUrl, siteId, basePath, spa, entry } from "virtual:forge";
-
-const client = createClient({ baseUrl: apiBaseUrl, siteId });
-```
-
-Sites are served under `/s/<siteId>/`. The plugin sets Vite's `base` to that
-subpath and exposes it as `basePath`; configure client-side routers with it:
-
-```ts
-const router = createRouter({ routeTree, basepath: basePath.replace(/\/+$/, "") });
-```
-
-Options:
-
-```ts
-forgePlugin({
-  configPath: "./forge.json", // default
-  base: "/s/demo/", // optional override; defaults to /s/<siteId>/
-});
-```
+For the complete React 19 PWA reference - TanStack Router/Query, Tailwind CSS v4, shadcn/ui, vite-plugin-pwa, and Drizzle - see `apps/web` in the Forge monorepo.
 
 ## SDK
 
 Install:
 
 ```bash
-pnpm add @ism0080/forge-sdk
+pnpm add @app/sdk
 ```
 
 Create a client:
 
 ```ts
-import { createClient } from "@ism0080/forge-sdk";
+import { createClient } from "@app/sdk";
 
 const client = createClient({
   baseUrl: "http://localhost:8787",
@@ -270,13 +227,10 @@ Configure the generated migration directory in `forge.json`:
 }
 ```
 
-Generate migrations after changing the schema. `forge deploy` applies pending migrations before uploading assets. Applied migration files are immutable; Forge rejects changed, removed, or reordered migrations.
+Generate migrations after changing the schema. Applied migration files are immutable; Forge rejects changed, removed, or reordered migrations.
 
 ```bash
 pnpm drizzle-kit generate
-forge deploy
-
-# Apply migrations without deploying assets
 forge db push
 forge db push ./drizzle
 ```
@@ -286,7 +240,7 @@ forge db push ./drizzle
 Pass the Drizzle table object to the SDK. Forge infers select and insert types, maps property names to SQLite column names, and encodes boolean and JSON columns.
 
 ```ts
-import { createClient } from "@ism0080/forge-sdk";
+import { createClient } from "@app/sdk";
 import { messages } from "./db/schema";
 
 const client = createClient({ baseUrl: apiBaseUrl, siteId });
@@ -317,62 +271,24 @@ const { rows, nextCursor } = await messageTable.list({ sortDir: "desc", limit: 2
 
 Forge manages `id`, `version`, `createdAt`, and `updatedAt`; define all four columns in tables used through `client.db.table()`. Errors surface as HTTP status codes: `400` for invalid input or migration history, `404` for missing rows, `409` for version conflicts, and `413` for uploads over `UPLOAD_MAX_BYTES`. Error bodies are `_tag`-discriminated (`DocumentNotFoundError`, `VersionConflictError`, `SchemaRowNotFoundError`, `InternalError`, ...). The SDK maps them to `ForgeApiError` with stable `.code` strings such as `"document not found"`, `"version conflict"`, `"row not found"`, and `"job not found"`; invalid-input errors use their server message as the code.
 
-## Local registry
-
-The published packages — `@ism0080/forge-cli`, `@ism0080/forge-sdk`, `@ism0080/forge-mcp`, `@ism0080/forge-vite-plugin`, `@ism0080/forge-core`, `@ism0080/forge-runtime`, and `@ism0080/oxlint-plugin-forge` — publish to `http://localhost:4873`.
-
-Publish from the monorepo:
-
-```bash
-pnpm --filter @ism0080/forge-sdk publish:local
-pnpm --filter @ism0080/forge-vite-plugin publish:local
-pnpm --filter @ism0080/forge-cli publish:local
-pnpm --filter @ism0080/forge-mcp publish:local
-```
-
-Install in a consumer project:
-
-```bash
-pnpm add @ism0080/forge-sdk --registry http://localhost:4873
-pnpm add -D @ism0080/forge-vite-plugin --registry http://localhost:4873
-```
-
-Or set the registry once in the consumer `.npmrc`:
-
-```ini
-@ism0080:registry=http://localhost:4873
-```
-
 ## CLI
 
 Build the CLI:
 
 ```bash
-pnpm --filter @ism0080/forge-cli build
+pnpm --filter @app/cli build
 ```
 
 Commands:
 
 ```bash
-# Initialize a site with the minimal floor
-forge init demo
-
-# Deploy using forge.json
-forge deploy
-
-# Deploy without forge.json
-forge deploy ./dist demo
-
 # Apply configured Drizzle migrations
 forge db push
-
-# List server plugins and capabilities
-forge plugins list
 
 # Start the local docker stack
 forge dev
 
-# Start the stdio MCP server projected from @ism0080/forge-core/api
+# Start the stdio MCP server projected from @app/core/api
 forge mcp
 forge mcp --base-url http://localhost:8787 --site-id demo
 
@@ -383,15 +299,9 @@ forge cloud destroy
 forge cloud dev
 ```
 
-`forge init` writes the minimal floor: `forge.json`, `vite.config.ts`, `tsconfig.json`, `oxlint.config.ts`, `lefthook.yml`, `index.html`, and `src/main.ts`. Use `apps/web` as the living React PWA reference.
-
 `forge cloud` accepts `--stack <path>` (alias `--config`, default `./alchemy.run.ts`) and `--stage <name>`; both default from `cloud.stack` / `cloud.stage` in `forge.json` when present.
 
-Set `FORGE_API_BASE_URL` to target a different API:
-
-```bash
-FORGE_API_BASE_URL=http://api.example.com forge deploy
-```
+Set `FORGE_API_BASE_URL` to target a different API.
 
 ## Workspace checks
 

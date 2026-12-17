@@ -1,8 +1,8 @@
 import { describe, expect, it } from "@effect/vitest";
 import { Effect, Layer, Option } from "effect";
 import * as TestClock from "effect/testing/TestClock";
-import { CollectionId, DocumentId, SiteId } from "@ism0080/forge-core";
-import { DbEventsService, dbEventsCartridge } from "@ism0080/forge-runtime";
+import { CollectionId, DocumentId, SiteId } from "@app/core";
+import { DbEventsService, dbEventsCartridge } from "@app/runtime";
 import {
   CacheService,
   InMemoryCacheLayer,

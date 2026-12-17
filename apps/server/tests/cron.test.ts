@@ -1,7 +1,7 @@
 import { describe, expect, it } from "@effect/vitest";
 import { Effect } from "effect";
 import * as Result from "effect/Result";
-import { nextCronRunFromExpression, parseCron } from "@ism0080/forge-runtime";
+import { nextCronRunFromExpression, parseCron } from "@app/runtime";
 
 const FIXED = Date.UTC(2030, 0, 1, 0, 0, 0);
 

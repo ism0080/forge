@@ -6,8 +6,8 @@ import {
   JobInvalidInputError,
   JobNotFoundError,
   SiteId,
-} from "@ism0080/forge-core";
-import type { JobDefinition } from "@ism0080/forge-core";
+} from "@app/core";
+import type { JobDefinition } from "@app/core";
 import { Effect, Layer, Schema } from "effect";
 import type { Mutable } from "effect/Types";
 import {
@@ -21,7 +21,7 @@ import {
   DbClockLayer,
   DbClockService,
   randomId,
-} from "@ism0080/forge-runtime";
+} from "@app/runtime";
 
 type JobPayload = Schema.Schema.Type<typeof Schema.Json>;
 

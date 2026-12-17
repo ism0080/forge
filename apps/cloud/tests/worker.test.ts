@@ -10,8 +10,8 @@ import {
   JobListResponseSchema,
   JobResponseSchema,
   SiteId,
-} from "@ism0080/forge-core";
-import { DbEventsInMemoryLayer, SchemaMigrationError, SchemaService } from "@ism0080/forge-runtime";
+} from "@app/core";
+import { DbEventsInMemoryLayer, SchemaMigrationError, SchemaService } from "@app/runtime";
 import * as dbCartridges from "../src/cartridges/db.js";
 import type { ForgeWorkerEnv } from "../src/index.js";
 import worker, { handleFetch, handleScheduled } from "../src/worker.js";

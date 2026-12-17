@@ -1,8 +1,8 @@
 import { Config, Context, Effect, Layer, Option, Predicate, Schema } from "effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
-import { StorageError, StorageNotFoundError } from "@ism0080/forge-core";
-import { type StorageApi, StorageService } from "@ism0080/forge-runtime";
+import { StorageError, StorageNotFoundError } from "@app/core";
+import { type StorageApi, StorageService } from "@app/runtime";
 import { cleanKey } from "./keys.js";
 
 export interface LocalFileStorageConfig {

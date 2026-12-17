@@ -1,4 +1,4 @@
-# @ism0080/oxlint-plugin-forge
+# @app/oxlint-plugin
 
 Reusable Oxlint rules for Forge projects. Rules are grouped into `architecture`, `core`, `effect`,
 `react`, and `xstate` profiles.
@@ -8,13 +8,13 @@ names remain stable if the package name changes:
 
 ```ts
 import { defineConfig } from "oxlint";
-import { profiles } from "@ism0080/oxlint-plugin-forge/profiles";
+import { profiles } from "@app/oxlint-plugin/profiles";
 
 export default defineConfig({
   jsPlugins: [
     {
       name: "forge",
-      specifier: "@ism0080/oxlint-plugin-forge",
+      specifier: "@app/oxlint-plugin",
     },
   ],
   rules: {
@@ -31,7 +31,7 @@ JSON configuration can register the plugin and enable individual rules:
   "jsPlugins": [
     {
       "name": "forge",
-      "specifier": "@ism0080/oxlint-plugin-forge"
+      "specifier": "@app/oxlint-plugin"
     }
   ],
   "rules": {
@@ -49,7 +49,7 @@ verified against the package's declared Oxlint peer range.
 The `architecture` profile keeps shared library packages (`packages/*`) independent of deployable
 app packages (`apps/*`):
 
-- `forge/no-server-import` rejects imports of `@ism0080/forge-server`, `@ism0080/forge-cloud`, and
+- `forge/no-server-import` rejects imports of `@app/server`, `@app/cloud`, and
   relative paths resolving into `apps/server`, `apps/cloud`, or the legacy `packages/server`.
 - `forge/no-node-runtime-import` rejects `node:*` runtime imports in shared code.
 

@@ -1,9 +1,9 @@
 import { Effect } from "effect";
 import type { Mutable } from "effect/Types";
 import { HttpApiBuilder } from "effect/http-api";
-import { Api } from "@ism0080/forge-core/api";
-import { SchemaRowNotFoundError } from "@ism0080/forge-core";
-import type { SchemaListQuery } from "@ism0080/forge-core";
+import { Api } from "@app/core/api";
+import { SchemaRowNotFoundError } from "@app/core";
+import type { SchemaListQuery } from "@app/core";
 import { SchemaService } from "../services/db/schema-service.js";
 import type { SchemaRowDeleteInput, SchemaRowUpdateInput } from "../services/db/schema-service.js";
 import { toInternalError } from "./errors.js";

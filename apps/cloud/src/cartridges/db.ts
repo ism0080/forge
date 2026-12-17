@@ -10,7 +10,7 @@ import {
   SchemaRowNotFoundError,
   SiteId,
   VersionConflictError,
-} from "@ism0080/forge-core";
+} from "@app/core";
 import type {
   CollectionId,
   DbCreateInput,
@@ -21,7 +21,7 @@ import type {
   DbSortDir,
   DbUpdateInput,
   SchemaRowData,
-} from "@ism0080/forge-core";
+} from "@app/core";
 import { Digest } from "effect/crypto";
 import { Effect, Layer, Match, Predicate, Schema } from "effect";
 import {
@@ -42,7 +42,7 @@ import {
   type SchemaRowError,
   type SchemaRowUpdateInput,
   SchemaService,
-} from "@ism0080/forge-runtime";
+} from "@app/runtime";
 
 const FIELD_NAME_PATTERN = /^[A-Za-z0-9_]+$/;
 const SAFE_IDENTIFIER_PATTERN = /^[A-Za-z_][A-Za-z0-9_]*$/;

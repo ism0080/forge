@@ -1,6 +1,6 @@
 import { createRootRouteWithContext, Link, Outlet } from "@tanstack/react-router";
 import type { QueryClient } from "@tanstack/react-query";
-import { createClient } from "@ism0080/forge-sdk";
+import { createClient } from "@app/sdk";
 import { useTheme } from "@/lib/use-theme";
 import { Button } from "@/components/ui/button";
 

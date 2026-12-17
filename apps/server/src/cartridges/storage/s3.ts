@@ -13,8 +13,8 @@ import {
   Stream,
 } from "effect";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
-import { StorageError, StorageNotFoundError } from "@ism0080/forge-core";
-import { type StorageApi, StorageService } from "@ism0080/forge-runtime";
+import { StorageError, StorageNotFoundError } from "@app/core";
+import { type StorageApi, StorageService } from "@app/runtime";
 import { cleanKey } from "./keys.js";
 
 export class S3ObjectStoreError extends Schema.TaggedError<

@@ -11,7 +11,7 @@ import {
   storageCartridge,
   withCartridgeLifecycle,
 } from "../src/cartridges/index.js";
-import { DbEventsService, StorageService } from "@ism0080/forge-runtime";
+import { DbEventsService, StorageService } from "@app/runtime";
 
 class TestConfigService extends Context.Service<TestConfigService, { readonly value: string }>()(
   "test/TestConfigService",

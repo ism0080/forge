@@ -9,9 +9,9 @@ import {
   DocumentId,
   SiteId,
   VersionConflictError,
-} from "@ism0080/forge-core";
-import type { DbDocument } from "@ism0080/forge-core";
-import { DatabaseService, DbEventsInMemoryLayer } from "@ism0080/forge-runtime";
+} from "@app/core";
+import type { DbDocument } from "@app/core";
+import { DatabaseService, DbEventsInMemoryLayer } from "@app/runtime";
 import { SiteConnectionsLayer } from "../src/cartridges/db/sqlite-connection.js";
 import { SqliteDatabaseLayer } from "../src/cartridges/db/sqlite.js";
 

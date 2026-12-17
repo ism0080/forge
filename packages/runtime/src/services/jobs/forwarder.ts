@@ -1,4 +1,4 @@
-import type { JobDefinition } from "@ism0080/forge-core";
+import type { JobDefinition } from "@app/core";
 import { Context, Effect, Layer, Option, Redacted, Schedule } from "effect";
 import { HttpClient, HttpClientRequest } from "effect/http";
 import { WebhookConfigService } from "../../config/webhook.js";

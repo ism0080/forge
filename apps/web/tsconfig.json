@@ -3,8 +3,7 @@
   "compilerOptions": {
     "jsx": "react-jsx",
     "paths": {
-      "@/*": ["./src/*"],
-      "@ism0080/forge-vite-plugin/client": ["../../packages/vite-plugin/src/client.d.ts"]
+      "@/*": ["./src/*"]
     }
   },
   "exclude": ["dist", "node_modules"]

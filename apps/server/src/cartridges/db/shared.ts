@@ -6,5 +6,5 @@ export {
   parseSortDir,
   randomId,
   siteStorageKey,
-} from "@ism0080/forge-runtime";
-export type { DbClockApi } from "@ism0080/forge-runtime";
+} from "@app/runtime";
+export type { DbClockApi } from "@app/runtime";

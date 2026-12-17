@@ -5,14 +5,13 @@ Forge is a local-first toolkit for building small, mobile-friendly web apps and 
 ## Workspace layout
 
 - `apps/server`: Node adapter built on `NodeHttpServer` with per-site `node:sqlite` databases, local-file storage, `varlock` environment loading, and domain-colocated cartridges (`db`, `jobs`, `storage`, `webhook`).
-- `apps/cloud`: Cloudflare adapter — an Alchemy 2 stack with R2, D1, a Worker, and a Cron Trigger, wired to `@ism0080/forge-runtime`.
+- `apps/cloud`: Cloudflare adapter — an Alchemy 2 stack with R2, D1, a Worker, and a Cron Trigger, wired to `@app/runtime`.
 - `apps/web`: living, typechecked, linted, and tested React 19 PWA reference app (replaces the old unchecked `pwa` template).
-- `packages/core`: shared schemas, the `HttpApi` contract (`@ism0080/forge-core/api`), and MCP/CLI capability projections.
+- `packages/core`: shared schemas, the `HttpApi` contract (`@app/core/api`), and MCP/CLI capability projections.
 - `packages/runtime`: runtime-agnostic ports, `HttpApiBuilder` handlers, `routes`, CORS middleware, and typed `Cartridge` primitives.
 - `packages/sdk`: reusable SDK (`createClient`) for DB, uploads, webhooks, and jobs.
 - `packages/mcp`: stdio MCP server backed by the capability projections.
-- `packages/cli`: `forge` CLI (`init`, `deploy`, `db push`, `jobs`, `plugins`, `dev`, `cloud`, `mcp`).
-- `packages/vite-plugin`: Vite plugin that injects `forge.json` values through `virtual:forge`.
+- `packages/cli`: `forge` CLI (`db push`, `jobs`, `dev`, `cloud`, `mcp`).
 - `packages/oxlint-plugin`: Forge oxlint rules and profiles.
 - `docker-compose.yml`: local stack with API, persistent local storage, and NGINX.
 
@@ -64,39 +63,22 @@ in `.env.local` when present, so the schema stays the single source of truth. Th
 webhook gateway is disabled unless `EXTERNAL_API_URL` (and usually
 `EXTERNAL_API_KEY`) are set.
 
-## Templates
-
-`forge init <name>` scaffolds the smallest useful floor — `forge.json`, `vite.config.ts`, `tsconfig.json`, `oxlint.config.ts`, `lefthook.yml`, `index.html`, and `src/main.ts`:
-
-```bash
-forge init my-app
-```
-
-For a full reference, see the living PWA app in `apps/web`: a typechecked, linted, and tested React 19 app with Vite, Tailwind CSS v4, [TanStack Query](https://tanstack.com/query), [TanStack Router](https://tanstack.com/router), [vite-plugin-pwa](https://vite-pwa-org.netlify.app/), [shadcn/ui](https://ui.shadcn.com), and Drizzle. It replaces the old unchecked `pwa` template.
-
-The generated floor extends `@total-typescript/tsconfig/bundler/dom/app` and includes the shared oxlint configuration and Lefthook pre-commit gate.
+For a full reference, see the living PWA app in `apps/web`: a typechecked, linted, and tested React 19 app with Vite, Tailwind CSS v4, [TanStack Query](https://tanstack.com/query), [TanStack Router](https://tanstack.com/router), [vite-plugin-pwa](https://vite-pwa-org.netlify.app/), [shadcn/ui](https://ui.shadcn.com), and Drizzle.
 
 ## Build and run CLI
 
 ```bash
-pnpm --filter @ism0080/forge-cli build
-node packages/cli/dist/index.js init demo
-node packages/cli/dist/index.js deploy
-node packages/cli/dist/index.js deploy ./dist demo
-node packages/cli/dist/index.js plugins list
+pnpm --filter @app/cli build
+node packages/cli/dist/index.js db push
+node packages/cli/dist/index.js jobs list
 node packages/cli/dist/index.js dev
 node packages/cli/dist/index.js mcp
 node packages/cli/dist/index.js cloud plan
 ```
 
-`deploy` supports optional positional arguments:
-
-- `deploy <folder> <site-id>` deploys without requiring `forge.json`
-- `deploy` (without args) continues to read `forge.json`
-
 ### MCP
 
-`forge mcp` starts a stdio MCP server projected from `@ism0080/forge-core/api`, so tools mirror the HTTP API endpoints. Options `--base-url` and `--site-id` override values from `forge.json`:
+`forge mcp` starts a stdio MCP server projected from `@app/core/api`, so tools mirror the HTTP API endpoints. Options `--base-url` and `--site-id` override values from `forge.json`:
 
 ```bash
 forge mcp
@@ -105,7 +87,7 @@ forge mcp --base-url http://localhost:8787 --site-id demo
 
 ### Cloud deployment
 
-`forge cloud` wraps Alchemy 2 commands against `apps/cloud`'s stack (R2, D1, Worker, and Cron Trigger wired to `@ism0080/forge-runtime`):
+`forge cloud` wraps Alchemy 2 commands against `apps/cloud`'s stack (R2, D1, Worker, and Cron Trigger wired to `@app/runtime`):
 
 ```bash
 forge cloud plan
@@ -151,7 +133,7 @@ Notes:
 ## SDK usage
 
 ```ts
-import { createClient } from "@ism0080/forge-sdk";
+import { createClient } from "@app/sdk";
 
 const client = createClient({
   baseUrl: "http://localhost:8787",
@@ -192,7 +174,7 @@ unsubscribe();
 server error (for example `"document not found"` or `"version conflict"`):
 
 ```ts
-import { ForgeApiError } from "@ism0080/forge-sdk";
+import { ForgeApiError } from "@app/sdk";
 
 try {
   await posts.get("missing");
@@ -304,79 +286,6 @@ NGINX also maps the root path to the directory:
 By default, the CLI targets the `apiBaseUrl` from its built-in config (your Forge API).
 Override per project with `FORGE_API_BASE_URL` or by editing `forge.json`.
 
-## Vite plugin
-
-`@ism0080/forge-vite-plugin` reads `forge.json` and exposes its values through the `virtual:forge` module.
-
-```ts
-import { forgePlugin } from "@ism0080/forge-vite-plugin";
-
-export default {
-  plugins: [forgePlugin()],
-};
-```
-
-```ts
-import { apiBaseUrl, baseUrl, siteId, basePath, spa, entry } from "virtual:forge";
-
-const client = createClient({ baseUrl: apiBaseUrl, siteId });
-```
-
-Sites are served under a subpath (`/s/<siteId>/`), so the plugin sets Vite's `base`
-to `/s/<siteId>/` and exposes it as `basePath`. Point client-side routers at the same base:
-
-```ts
-const router = createRouter({ routeTree, basepath: basePath.replace(/\/+$/, "") });
-```
-
-Options:
-
-```ts
-forgePlugin({
-  configPath: "./forge.json", // default
-  base: "/s/demo/", // optional override; defaults to /s/<siteId>/
-});
-```
-
-## Local registry
-
-The packages publish to `http://localhost:4873`:
-
-```bash
-pnpm --filter @ism0080/forge-sdk publish:local
-pnpm --filter @ism0080/forge-vite-plugin publish:local
-pnpm --filter @ism0080/forge-cli publish:local
-```
-
-Install in a consumer project:
-
-```bash
-pnpm add @ism0080/forge-sdk --registry http://localhost:4873
-pnpm add -D @ism0080/forge-vite-plugin --registry http://localhost:4873
-```
-
-Or set the registry once in the consumer `.npmrc`:
-
-```ini
-@ism0080:registry=http://localhost:4873
-```
-
-## Versioning and release
-
-All published `@ism0080/*` packages share a single version and are released
-together. `pnpm test` enforces alignment, and once a release is tagged (`vX.Y.Z`)
-it also fails if `packages/**` changed without a matching version bump, so no
-package can drift ahead of the others.
-
-```bash
-pnpm version:check   # enforce alignment and bump-on-change (also runs before tests)
-pnpm version:all     # bump every package (patch; also: minor, major, or an explicit x.y.z)
-pnpm publish:all     # bump, publish to the local registry, then tag vX.Y.Z
-```
-
-Tags use the `vX.Y.Z` form and are the baseline for the change check. Tag the
-current release once to adopt the workflow: `node scripts/versions.mjs tag`.
-
 ## Forge config
 
 Generated `forge.json` (default template):
@@ -390,7 +299,7 @@ Generated `forge.json` (default template):
 }
 ```
 
-The living reference app in `apps/web` also sets `"database": { "migrations": "drizzle" }` so `forge deploy` applies pending migrations before uploading assets.
+The living reference app in `apps/web` also sets `"database": { "migrations": "drizzle" }`.
 
 When `spa` is `true`, non-asset route misses fall back to `index.html` for client-side routing.
 

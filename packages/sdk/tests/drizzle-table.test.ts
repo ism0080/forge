@@ -6,7 +6,7 @@ import {
   DocumentNotFoundError,
   SiteId,
   VersionConflictError,
-} from "@ism0080/forge-core";
+} from "@app/core";
 import { createClient, ForgeApiError } from "../src/index.js";
 
 const messages = sqliteTable("messages", {

@@ -1,5 +1,5 @@
 import { Config, Effect, Layer } from "effect";
-import { cartridgeFromLayer } from "@ism0080/forge-runtime";
+import { cartridgeFromLayer } from "@app/runtime";
 import { LocalFileStorageLayer } from "./local-file.js";
 import { S3StorageLayer } from "./s3.js";
 

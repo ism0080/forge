@@ -1,6 +1,7 @@
 {
-  "name": "@ism0080/forge-cli",
+  "name": "@app/cli",
   "version": "0.3.7",
+  "private": true,
   "bin": {
     "forge": "dist/index.js"
   },
@@ -10,14 +11,13 @@
   "scripts": {
     "build": "tsc -b",
     "typecheck": "tsc -b --pretty false",
-    "dev": "tsx src/index.ts",
-    "publish:local": "pnpm build && pnpm publish --registry http://localhost:4873 --no-git-checks --tag local"
+    "dev": "tsx src/index.ts"
   },
   "dependencies": {
+    "@app/core": "workspace:*",
+    "@app/mcp": "workspace:*",
+    "@app/sdk": "workspace:*",
     "@effect/platform-node": "4.2.1",
-    "@ism0080/forge-core": "workspace:*",
-    "@ism0080/forge-mcp": "workspace:*",
-    "@ism0080/forge-sdk": "workspace:*",
     "effect": "4.2.1"
   },
   "devDependencies": {

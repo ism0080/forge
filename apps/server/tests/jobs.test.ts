@@ -2,17 +2,17 @@ import { describe, expect, it } from "@effect/vitest";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { ConfigProvider, Effect, FileSystem, Layer, Ref } from "effect";
 import * as Result from "effect/Result";
-import { SiteId } from "@ism0080/forge-core";
+import { SiteId } from "@app/core";
 import { SiteConnectionsLayer } from "../src/cartridges/db/sqlite-connection.js";
 import {
   JobConflictError,
   JobInvalidInputError,
   JobNotFoundError,
   JobsService,
-} from "@ism0080/forge-runtime";
+} from "@app/runtime";
 import { JobsServiceLayer } from "../src/cartridges/jobs/service.js";
-import { JobForwarderService } from "@ism0080/forge-runtime";
-import type { JobRunOutcome } from "@ism0080/forge-runtime";
+import { JobForwarderService } from "@app/runtime";
+import type { JobRunOutcome } from "@app/runtime";
 
 const siteId = SiteId.make("jobs-site");
 

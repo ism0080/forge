@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
-import { CliError, ForgeConfigFromJson, type ForgeConfig } from "@ism0080/forge-core";
-import { createClient } from "@ism0080/forge-sdk";
+import { CliError, ForgeConfigFromJson, type ForgeConfig } from "@app/core";
+import { createClient } from "@app/sdk";
 import * as Config from "effect/Config";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";

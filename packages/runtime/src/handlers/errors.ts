@@ -1,4 +1,4 @@
-import { InternalError } from "@ism0080/forge-core";
+import { InternalError } from "@app/core";
 import { Effect } from "effect";
 
 export const toInternalError =

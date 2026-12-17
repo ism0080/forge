@@ -1,6 +1,7 @@
 {
-  "name": "@ism0080/oxlint-plugin-forge",
+  "name": "@app/oxlint-plugin",
   "version": "0.3.7",
+  "private": true,
   "files": [
     "dist/**/*.js",
     "dist/**/*.d.ts",
@@ -28,8 +29,7 @@
   "scripts": {
     "build": "tsc -b --clean && tsc -b",
     "typecheck": "tsc -b --pretty false",
-    "test": "pnpm build && vitest run --config vitest.config.ts && node tests/smoke.mjs",
-    "publish:local": "pnpm build && pnpm publish --registry http://localhost:4873 --no-git-checks --tag local"
+    "test": "pnpm build && vitest run --config vitest.config.ts && node tests/smoke.mjs"
   },
   "dependencies": {
     "@oxlint/plugins": "^1.82.0"

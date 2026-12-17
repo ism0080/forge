@@ -4,7 +4,7 @@ import { defineRule } from "@oxlint/plugins";
 
 import type { ESTree } from "@oxlint/plugins";
 
-const DEPLOYABLE_APP_PACKAGES = ["@ism0080/forge-server", "@ism0080/forge-cloud"] as const;
+const DEPLOYABLE_APP_PACKAGES = ["@app/server", "@app/cloud"] as const;
 
 const DEPLOYABLE_APP_DIRECTORIES = [
   ["apps", "server"],
@@ -67,11 +67,11 @@ export const noServerImportRule = defineRule({
     type: "problem",
     docs: {
       description:
-        "Disallow shared packages from importing deployable app packages (apps/*), including @ism0080/forge-server, @ism0080/forge-cloud, apps/server, and apps/cloud.",
+        "Disallow shared packages from importing deployable app packages (apps/*), including @app/server, @app/cloud, apps/server, and apps/cloud.",
     },
     messages: {
       serverImport:
-        "Shared packages must not import deployable app packages (apps/*): @ism0080/forge-server, @ism0080/forge-cloud, apps/server, or apps/cloud. Keep shared contracts in @ism0080/forge-core.",
+        "Shared packages must not import deployable app packages (apps/*): @app/server, @app/cloud, apps/server, or apps/cloud. Keep shared contracts in @app/core.",
     },
   },
   create(context) {

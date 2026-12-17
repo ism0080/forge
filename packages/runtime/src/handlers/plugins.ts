@@ -1,6 +1,6 @@
 import { Effect } from "effect";
 import { HttpApiBuilder } from "effect/http-api";
-import { Api } from "@ism0080/forge-core/api";
+import { Api } from "@app/core/api";
 import { plugins } from "../plugins.js";
 
 export const PluginsHandler = HttpApiBuilder.group(Api, "server.plugins", (handlers) =>

@@ -1,5 +1,5 @@
 import { HttpApiBuilder } from "effect/http-api";
-import { Api } from "@ism0080/forge-core/api";
+import { Api } from "@app/core/api";
 import { Effect } from "effect";
 
 export const HealthHandler = HttpApiBuilder.group(Api, "server.health", (handlers) =>

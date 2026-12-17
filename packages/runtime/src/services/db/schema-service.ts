@@ -6,7 +6,7 @@ import {
   type SchemaRowData,
   SchemaRowNotFoundError,
   SiteId,
-} from "@ism0080/forge-core";
+} from "@app/core";
 import { Context, Effect } from "effect";
 
 export interface SchemaMigration {

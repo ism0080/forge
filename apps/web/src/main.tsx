@@ -1,12 +1,20 @@
-/// <reference types="@ism0080/forge-vite-plugin/client" />
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { RouterProvider, createRouter } from "@tanstack/react-router";
-import { apiBaseUrl, basePath, siteId } from "virtual:forge";
-import { createClient } from "@ism0080/forge-sdk";
+import { createClient } from "@app/sdk";
 import { routeTree } from "./routeTree.gen";
 import "./globals.css";
+
+const configuredApiBaseUrl = import.meta.env.VITE_API_BASE_URL;
+const apiBaseUrl =
+  configuredApiBaseUrl !== undefined && configuredApiBaseUrl !== ""
+    ? configuredApiBaseUrl
+    : import.meta.env.DEV
+      ? "http://localhost:8787"
+      : window.location.origin;
+const siteId = "web";
+const basePath = "/";
 
 const queryClient = new QueryClient();
 const client = createClient({ baseUrl: apiBaseUrl, siteId });

@@ -42,14 +42,14 @@ describe("architecture lint profile", () => {
     ]);
   });
 
-  it("rejects @ism0080/forge-server, apps/server, and legacy packages/server imports", () => {
+  it("rejects @app/server, apps/server, and legacy packages/server imports", () => {
     const result = runFixture("packages/core/src/server-imports.ts");
 
     expect(result.status).toBe(1);
     expect(countOccurrences(result.output, "forge(no-server-import)")).toBe(8);
   });
 
-  it("rejects @ism0080/forge-cloud and apps/cloud imports", () => {
+  it("rejects @app/cloud and apps/cloud imports", () => {
     const result = runFixture("packages/core/src/cloud-imports.ts");
 
     expect(result.status).toBe(1);

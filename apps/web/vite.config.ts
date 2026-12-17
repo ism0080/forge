@@ -4,7 +4,6 @@ import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import { TanStackRouterVite } from "@tanstack/router-plugin/vite";
 import { VitePWA } from "vite-plugin-pwa";
-import { forgePlugin } from "@ism0080/forge-vite-plugin";
 
 export default defineConfig({
   resolve: {
@@ -13,7 +12,6 @@ export default defineConfig({
     },
   },
   plugins: [
-    forgePlugin(),
     TanStackRouterVite(),
     react(),
     tailwindcss(),

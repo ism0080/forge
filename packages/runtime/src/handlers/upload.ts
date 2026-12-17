@@ -1,7 +1,7 @@
 import { Effect, Option } from "effect";
 import { HttpApiBuilder } from "effect/http-api";
-import { Api } from "@ism0080/forge-core/api";
-import { UploadTooLargeError } from "@ism0080/forge-core";
+import { Api } from "@app/core/api";
+import { UploadTooLargeError } from "@app/core";
 import { AppConfigService } from "../config/server.js";
 import { StorageService } from "../services/storage/service.js";
 import { toInternalError } from "./errors.js";

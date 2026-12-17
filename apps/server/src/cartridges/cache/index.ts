@@ -1,4 +1,4 @@
-import { cartridgeFromLayer, withCartridgeLifecycle } from "@ism0080/forge-runtime";
+import { cartridgeFromLayer, withCartridgeLifecycle } from "@app/runtime";
 import { InMemoryCacheLayer } from "./in-memory.js";
 
 export { CacheService, type CacheApi, InMemoryCacheLayer } from "./in-memory.js";

@@ -26,23 +26,20 @@ browser SDK. It is not a multi-tenant platform: Tailscale is the trust boundary.
 ## Architecture
 
 - `packages/core` — shared Effect schemas/types, the HttpApi contract
-  (`@ism0080/forge-core/api`), and MCP/CLI capability projections.
+  (`@app/core/api`), and MCP/CLI capability projections.
 - `packages/runtime` — runtime-agnostic ports, `HttpApiBuilder` handlers
   (OpenAPI at `/openapi.json`), routes, CORS, and typed `Cartridge` primitives.
 - `packages/sdk` — browser/client SDK; synchronous `createClient`; typed
   collection and Drizzle-table clients; realtime subscriptions; typed
   `ForgeApiError`.
 - `packages/mcp` — stdio MCP server projected from the core contract.
-- `packages/cli` — `forge init | deploy | db push | jobs | plugins | dev |
-  cloud | mcp`.
-- `packages/vite-plugin` — exposes `forge.json` via `virtual:forge`; sets Vite
-  `base` to `/s/<siteId>/` and exports `basePath`.
-- `packages/oxlint-plugin` — `@ism0080/oxlint-plugin-forge` profiles.
+- `packages/cli` - `forge db push | jobs | dev | cloud | mcp`.
+- `packages/oxlint-plugin` — `@app/oxlint-plugin` profiles.
 - `apps/server` — Node adapter (`NodeHttpServer`); per-site SQLite
   (`node:sqlite`, WAL); filesystem object storage; domain-colocated cartridges
   for db, jobs, storage, and webhook.
 - `apps/cloud` — Cloudflare adapter: Alchemy 2 stack with R2, D1, a Worker,
-  and a Cron Trigger wired to `@ism0080/forge-runtime`.
+  and a Cron Trigger wired to `@app/runtime`.
 - `apps/web` — living, typechecked, linted, and tested React 19 PWA reference
   app (replaces the old `pwa` template).
 - `docker-compose.yml` + `nginx/` — API on `8787`, NGINX on `8880`; routes
@@ -93,8 +90,6 @@ Other:
 - One shared contract: the SDK depends on `forge-core`, not the server package.
 - CI workflow runs lint, typecheck, and tests; `pnpm-lock.yaml` is committed for
   reproducible installs.
-- Lockstep package versioning enforced by `scripts/versions.mjs`, wired into
-  `pnpm test`.
 
 ## Out of scope
 
@@ -150,9 +145,5 @@ Ops:
 
 ## Versioning and release
 
-- All published `@ism0080/*` packages share one version and are released
-  together.
-- `pnpm version:check` enforces alignment and bump-on-change (also runs as part
-  of `pnpm test`).
-- `pnpm version:all [patch|minor|major|x.y.z]` bumps every package;
-  `pnpm publish:all` bumps, publishes to the local registry, and tags `vX.Y.Z`.
+Workspace packages are private and linked via `workspace:*`; nothing is
+published and versions are not locked together.

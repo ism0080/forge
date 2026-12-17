@@ -1,6 +1,6 @@
 import { describe, expect, it } from "@effect/vitest";
 import { ConfigProvider, Effect, Layer } from "effect";
-import { AppConfigService, AppConfigLayer } from "@ism0080/forge-runtime";
+import { AppConfigService, AppConfigLayer } from "@app/runtime";
 
 describe("AppConfigService", () => {
   it.effect("reads SITE_BUCKET from config with default", () =>

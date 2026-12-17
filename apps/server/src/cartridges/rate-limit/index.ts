@@ -1,6 +1,6 @@
 import { Config, Context, Duration, Effect, Layer, Option } from "effect";
 import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
-import { cartridgeFromLayer, withCartridgeLifecycle } from "@ism0080/forge-runtime";
+import { cartridgeFromLayer, withCartridgeLifecycle } from "@app/runtime";
 import { CacheRateLimitLayer, RateLimitService } from "./service.js";
 
 export { CacheRateLimitLayer, RateLimitService } from "./service.js";

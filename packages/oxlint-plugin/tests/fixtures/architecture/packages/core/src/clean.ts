@@ -1,6 +1,6 @@
 // @ts-nocheck
 import { Effect } from "effect";
 
-import { SiteId } from "@ism0080/forge-core";
+import { SiteId } from "@app/core";
 
 export const program = Effect.succeed(SiteId);

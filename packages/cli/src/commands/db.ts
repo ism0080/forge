@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { CliError } from "@ism0080/forge-core";
+import { CliError } from "@app/core";
 import * as Argument from "effect/cli/Argument";
 import * as Command from "effect/cli/Command";
 import * as Effect from "effect/Effect";

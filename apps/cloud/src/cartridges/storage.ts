@@ -1,5 +1,5 @@
-import { StorageError, StorageNotFoundError } from "@ism0080/forge-core";
-import { type StorageApi, StorageService } from "@ism0080/forge-runtime";
+import { StorageError, StorageNotFoundError } from "@app/core";
+import { type StorageApi, StorageService } from "@app/runtime";
 import { Effect, Layer } from "effect";
 
 const DELETE_BATCH_SIZE = 1000;

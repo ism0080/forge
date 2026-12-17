@@ -1,7 +1,7 @@
 import { Config, Effect, Layer } from "effect";
 import * as ByteSize from "effect/ByteSize";
 import { HttpIncomingMessage } from "effect/http";
-import { cartridgeFromLayer, DEFAULT_UPLOAD_MAX_BYTES } from "@ism0080/forge-runtime";
+import { cartridgeFromLayer, DEFAULT_UPLOAD_MAX_BYTES } from "@app/runtime";
 
 export const RequestBodyLimitLive = Layer.effect(
   HttpIncomingMessage.MaxBodySize,

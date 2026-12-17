@@ -1,6 +1,6 @@
 import { Option } from "effect";
 import { HttpApiBuilder } from "effect/http-api";
-import { Api } from "@ism0080/forge-core/api";
+import { Api } from "@app/core/api";
 import { Effect, Redacted, Schedule, Schema } from "effect";
 import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
 import { WebhookConfigService } from "../config/webhook.js";

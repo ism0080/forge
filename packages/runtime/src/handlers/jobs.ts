@@ -1,7 +1,7 @@
 import { Effect } from "effect";
 import type { Mutable } from "effect/Types";
 import { HttpApiBuilder } from "effect/http-api";
-import { Api } from "@ism0080/forge-core/api";
+import { Api } from "@app/core/api";
 import { JobsService } from "../services/jobs/service.js";
 import type { JobCreateInput, JobUpdateInput } from "../services/jobs/service.js";
 import { toInternalError } from "./errors.js";

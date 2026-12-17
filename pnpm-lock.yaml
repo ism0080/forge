@@ -221,15 +221,15 @@ importers:
       '@alchemy.run/cloudflare':
         specifier: 2.0.0-beta.88
         version: 2.0.0-beta.88(@cloudflare/workers-types@5.20261214.1)(@effect/platform-bun@4.2.1(effect@4.2.1))(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.4.0))(@types/node@26.6.12)(alchemy@2.0.0-beta.88(@effect/platform-bun@4.2.1(effect@4.2.1))(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.4.0))(@types/react@19.3.4)(effect@4.2.1)(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.16)(yaml@2.9.1))(ws@8.23.2))(effect@4.2.1)(typescript@7.0.2)(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.16)(yaml@2.9.1))
+      '@app/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+      '@app/runtime':
+        specifier: workspace:*
+        version: link:../../packages/runtime
       '@effect/platform-node':
         specifier: 4.2.1
         version: 4.2.1(effect@4.2.1)(redis@6.4.0)
-      '@ism0080/forge-core':
-        specifier: workspace:*
-        version: link:../../packages/core
-      '@ism0080/forge-runtime':
-        specifier: workspace:*
-        version: link:../../packages/runtime
       alchemy:
         specifier: 2.0.0-beta.88
         version: 2.0.0-beta.88(@effect/platform-bun@4.2.1(effect@4.2.1))(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.4.0))(@types/react@19.3.4)(effect@4.2.1)(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.16)(yaml@2.9.1))(ws@8.23.2)
@@ -249,18 +249,18 @@ importers:
 
   apps/server:
     dependencies:
+      '@app/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+      '@app/runtime':
+        specifier: workspace:*
+        version: link:../../packages/runtime
       '@distilled.cloud/s3':
         specifier: 1.0.0-rc.23
         version: 1.0.0-rc.23(effect@4.2.1)
       '@effect/platform-node':
         specifier: 4.2.1
         version: 4.2.1(effect@4.2.1)(redis@6.4.0)
-      '@ism0080/forge-core':
-        specifier: workspace:*
-        version: link:../../packages/core
-      '@ism0080/forge-runtime':
-        specifier: workspace:*
-        version: link:../../packages/runtime
       effect:
         specifier: 4.2.1
         version: 4.2.1
@@ -277,12 +277,12 @@ importers:
 
   apps/web:
     dependencies:
+      '@app/sdk':
+        specifier: workspace:*
+        version: link:../../packages/sdk
       '@base-ui/react':
         specifier: ^1.0.0
         version: 1.9.0(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@ism0080/forge-sdk':
-        specifier: workspace:*
-        version: link:../../packages/sdk
       '@tanstack/react-query':
         specifier: ^5.0.0
         version: 5.108.7(@types/react@19.3.4)(react@19.3.1)
@@ -308,10 +308,7 @@ importers:
         specifier: ^1.0.0
         version: 1.5.0
     devDependencies:
-      '@ism0080/forge-vite-plugin':
-        specifier: workspace:*
-        version: link:../../packages/vite-plugin
-      '@ism0080/oxlint-plugin-forge':
+      '@app/oxlint-plugin':
         specifier: workspace:*
         version: link:../../packages/oxlint-plugin
       '@tailwindcss/vite':
@@ -356,18 +353,18 @@ importers:
 
   packages/cli:
     dependencies:
+      '@app/core':
+        specifier: workspace:*
+        version: link:../core
+      '@app/mcp':
+        specifier: workspace:*
+        version: link:../mcp
+      '@app/sdk':
+        specifier: workspace:*
+        version: link:../sdk
       '@effect/platform-node':
         specifier: 4.2.1
         version: 4.2.1(effect@4.2.1)(redis@6.4.0)
-      '@ism0080/forge-core':
-        specifier: workspace:*
-        version: link:../core
-      '@ism0080/forge-mcp':
-        specifier: workspace:*
-        version: link:../mcp
-      '@ism0080/forge-sdk':
-        specifier: workspace:*
-        version: link:../sdk
       effect:
         specifier: 4.2.1
         version: 4.2.1
@@ -387,10 +384,10 @@ importers:
 
   packages/mcp:
     dependencies:
-      '@ism0080/forge-core':
+      '@app/core':
         specifier: workspace:*
         version: link:../core
-      '@ism0080/forge-sdk':
+      '@app/sdk':
         specifier: workspace:*
         version: link:../sdk
       '@modelcontextprotocol/sdk':
@@ -425,7 +422,7 @@ importers:
 
   packages/runtime:
     dependencies:
-      '@ism0080/forge-core':
+      '@app/core':
         specifier: workspace:*
         version: link:../core
       effect:
@@ -434,7 +431,7 @@ importers:
 
   packages/sdk:
     dependencies:
-      '@ism0080/forge-core':
+      '@app/core':
         specifier: workspace:*
         version: link:../core
       effect:
@@ -444,25 +441,6 @@ importers:
       drizzle-orm:
         specifier: ^0.45.2
         version: 0.45.4(@cloudflare/workers-types@5.20261214.1)
-
-  packages/vite-plugin:
-    dependencies:
-      '@ism0080/forge-core':
-        specifier: workspace:*
-        version: link:../core
-      effect:
-        specifier: 4.2.1
-        version: 4.2.1
-    devDependencies:
-      '@types/node':
-        specifier: ^26.5.1
-        version: 26.6.12
-      typescript:
-        specifier: ^7.0.2
-        version: 7.0.2
-      vite:
-        specifier: ^8.3.0
-        version: 8.4.4(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.16)(yaml@2.9.1)
 
 packages:
 

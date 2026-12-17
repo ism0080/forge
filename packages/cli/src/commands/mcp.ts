@@ -1,4 +1,4 @@
-import { startForgeMcpStdioServer } from "@ism0080/forge-mcp";
+import { startForgeMcpStdioServer } from "@app/mcp";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Command from "effect/cli/Command";

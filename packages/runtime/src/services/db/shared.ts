@@ -1,4 +1,4 @@
-import type { DbListQuery, DbSortBy, DbSortDir } from "@ism0080/forge-core";
+import type { DbListQuery, DbSortBy, DbSortDir } from "@app/core";
 import { Clock, Context, Effect, Layer, Random, Ref } from "effect";
 
 const SAFE_STORAGE_KEY_PATTERN = /^[a-zA-Z0-9_-]+$/;

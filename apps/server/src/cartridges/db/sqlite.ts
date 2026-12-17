@@ -10,7 +10,7 @@ import {
   DocumentNotFoundError,
   SiteId,
   VersionConflictError,
-} from "@ism0080/forge-core";
+} from "@app/core";
 import type {
   DbCreateInput,
   DbDeleteInput,
@@ -19,8 +19,8 @@ import type {
   DbSortBy,
   DbSortDir,
   DbUpdateInput,
-} from "@ism0080/forge-core";
-import { type DatabaseApi, DatabaseService, DbEventsService } from "@ism0080/forge-runtime";
+} from "@app/core";
+import { type DatabaseApi, DatabaseService, DbEventsService } from "@app/runtime";
 import {
   DbClockLayer,
   DbClockService,

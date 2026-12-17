@@ -18,12 +18,12 @@ Router, shadcn/ui components on Base UI, and vite-plugin-pwa.
 Dependencies flow one direction; nothing imports "up":
 
 - `packages/core` — schemas, the `HttpApi` contract
-  (`@ism0080/forge-core/api`), and the MCP/CLI capability projections.
+  (`@app/core/api`), and the MCP/CLI capability projections.
   Depends on `effect` only.
 - `packages/runtime` — ports and `HttpApiBuilder` handlers over the contract;
   serves `/openapi.json`. Adapters build on this.
-- `packages/sdk`, `packages/mcp`, `packages/vite-plugin` — consume `core`
-  only; the SDK and MCP never depend on `runtime` or the apps.
+- `packages/sdk`, `packages/mcp` — consume `core` only; the SDK and MCP never
+  depend on `runtime` or the apps.
 - `packages/cli` — composes `core`, `sdk`, and `mcp`; never imports `runtime`
   or the apps.
 - `packages/oxlint-plugin` — standalone; no workspace dependencies.
@@ -80,7 +80,7 @@ it accurate and never put secret values in it. Local overrides go in `.env.local
 
 ## Lint rules
 
-`oxlint.config.ts` registers the `forge` plugin (`@ism0080/oxlint-plugin-forge`)
+`oxlint.config.ts` registers the `forge` plugin (`@app/oxlint-plugin`)
 and enables its profiles:
 
 - `core` — TypeScript anti-slop rules: no `array.filter().map()` chains, no
@@ -91,16 +91,7 @@ and enables its profiles:
   the approved control heights (`h-6 h-8 h-9 h-10`, `size-3 size-4 size-6
   size-8 size-9 size-10`). Do not disable rules to work around violations.
 
-## Versioning
-
-Every published `@ism0080/*` package shares one version. Any change under
-`packages/**` must bump them all before committing: run `pnpm version:all`
-(patch by default; `pnpm version:all minor` for a minor). `pnpm test` enforces
-this — it fails if the versions drift, or if packages changed since the last
-`vX.Y.Z` tag without a bump.
-
 ## Dependencies
 
-The `@ism0080/*` packages (`forge-sdk`, `forge-vite-plugin`,
-`oxlint-plugin-forge`) are published to the registry configured in `.npmrc`.
-Install new dependencies with `pnpm add`.
+Workspace packages are private and linked via `workspace:*`; nothing is
+published. Install new dependencies with `pnpm add`.

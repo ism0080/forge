@@ -12,7 +12,7 @@ import {
   Stream,
 } from "effect";
 import * as Result from "effect/Result";
-import { SiteId, type SchemaRowChangeEvent, type SchemaRowData } from "@ism0080/forge-core";
+import { SiteId, type SchemaRowChangeEvent, type SchemaRowData } from "@app/core";
 import {
   DbEventsInMemoryLayer,
   DbEventsService,
@@ -21,7 +21,7 @@ import {
   SchemaMigrationError,
   SchemaRowConflictError,
   SchemaService,
-} from "@ism0080/forge-runtime";
+} from "@app/runtime";
 import { SchemaServiceLayer } from "../src/cartridges/db/schema-service.js";
 import { SiteConnectionsLayer } from "../src/cartridges/db/sqlite-connection.js";
 

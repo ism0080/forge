@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import type { McpToolDefinition } from "@ism0080/forge-core/capabilities";
+import type { McpToolDefinition } from "@app/core/capabilities";
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { CallToolRequestSchema, ListToolsRequestSchema } from "@modelcontextprotocol/sdk/types.js";
@@ -55,7 +55,7 @@ export const createForgeMcpServer = (options: ForgeMcpServerOptions): Server => 
   const handlers = createForgeToolHandlers(options);
   const definitions = Array.from(handlers.values(), (handler) => handler.definition);
   const server = new Server(
-    { name: "@ism0080/forge-mcp", version: SERVER_VERSION },
+    { name: "@app/mcp", version: SERVER_VERSION },
     {
       capabilities: { tools: {} },
       instructions:

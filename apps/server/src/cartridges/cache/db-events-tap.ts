@@ -1,9 +1,5 @@
 import { Effect, Layer, Stream } from "effect";
-import {
-  DbEventsService,
-  cartridgeFromLayer,
-  withCartridgeLifecycle,
-} from "@ism0080/forge-runtime";
+import { DbEventsService, cartridgeFromLayer, withCartridgeLifecycle } from "@app/runtime";
 import { CacheService } from "./in-memory.js";
 
 export const CacheInvalidationTapLayer = Layer.effectDiscard(

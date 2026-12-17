@@ -7,8 +7,8 @@ import type {
   DbUpdateInput,
   DocumentId,
   SiteId,
-} from "@ism0080/forge-core";
-import { DocumentNotFoundError, DbOperationError, VersionConflictError } from "@ism0080/forge-core";
+} from "@app/core";
+import { DocumentNotFoundError, DbOperationError, VersionConflictError } from "@app/core";
 import { Context, Effect } from "effect";
 
 export interface DbListResult {

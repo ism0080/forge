@@ -1,6 +1,7 @@
 {
-  "name": "@ism0080/forge-runtime",
+  "name": "@app/runtime",
   "version": "0.3.7",
+  "private": true,
   "type": "module",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
@@ -12,11 +13,10 @@
   },
   "scripts": {
     "build": "tsc -b",
-    "typecheck": "tsc -b --pretty false",
-    "publish:local": "pnpm build && pnpm publish --registry http://localhost:4873 --no-git-checks --tag local"
+    "typecheck": "tsc -b --pretty false"
   },
   "dependencies": {
-    "@ism0080/forge-core": "workspace:*",
+    "@app/core": "workspace:*",
     "effect": "4.2.1"
   },
   "engines": {
