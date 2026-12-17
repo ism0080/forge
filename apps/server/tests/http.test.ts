@@ -9,6 +9,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { AuthConfigService, AuthMiddleware, CorsMiddleware, routes } from "@app/runtime";
+import { mcpRouterLayer } from "@app/mcp/http";
 import { SqliteNotesRepositoryLayer } from "../src/cartridges/db/index.js";
 import { staticFilesLayer } from "../src/cartridges/http/static.js";
 
@@ -33,7 +34,7 @@ const makeAppLayer = (root: string, options: ServerOptions = {}) => {
   );
   const staticLayer =
     options.setupStatic === undefined ? Layer.empty : staticFilesLayer(options.setupStatic(root));
-  const app = Layer.mergeAll(routes, staticLayer, CorsMiddleware, AuthMiddleware);
+  const app = Layer.mergeAll(routes, staticLayer, mcpRouterLayer, CorsMiddleware, AuthMiddleware);
   return app.pipe(Layer.provideMerge(Layer.mergeAll(services, infra)));
 };
 
@@ -62,6 +63,60 @@ const jsonRequest = (
     headers: { "content-type": "application/json", ...headers },
     body: encodeJson(body),
   });
+
+const mcpRequest = (body: Schema.Json, headers: Readonly<Record<string, string>> = {}): Request =>
+  jsonRequest("http://app.test/mcp", "POST", body, {
+    accept: "application/json, text/event-stream",
+    ...headers,
+  });
+
+const InitializeRpcResponseSchema = Schema.Struct({
+  jsonrpc: Schema.Literal("2.0"),
+  id: Schema.Finite,
+  result: Schema.Struct({
+    serverInfo: Schema.Struct({
+      name: Schema.String,
+      version: Schema.String,
+    }),
+  }),
+});
+
+const ToolsListRpcResponseSchema = Schema.Struct({
+  jsonrpc: Schema.Literal("2.0"),
+  id: Schema.Finite,
+  result: Schema.Struct({
+    tools: Schema.Array(Schema.Struct({ name: Schema.String })),
+  }),
+});
+
+const CreateNoteRpcResponseSchema = Schema.Struct({
+  jsonrpc: Schema.Literal("2.0"),
+  id: Schema.Finite,
+  result: Schema.Struct({
+    isError: Schema.optional(Schema.Boolean),
+    structuredContent: NoteResponseSchema,
+  }),
+});
+
+const ListNotesRpcResponseSchema = Schema.Struct({
+  jsonrpc: Schema.Literal("2.0"),
+  id: Schema.Finite,
+  result: Schema.Struct({
+    isError: Schema.optional(Schema.Boolean),
+    structuredContent: NotesListResponseSchema,
+  }),
+});
+
+const initializeRpc = {
+  jsonrpc: "2.0",
+  id: 1,
+  method: "initialize",
+  params: {
+    protocolVersion: "2025-11-25",
+    capabilities: {},
+    clientInfo: { name: "server-test-client", version: "1.0.0" },
+  },
+} satisfies Schema.Json;
 
 describe("HTTP contract", () => {
   it("reports health", () =>
@@ -194,6 +249,134 @@ describe("HTTP contract", () => {
         }),
       );
       expect(response.status).not.toBe(401);
+    }));
+
+  it("serves stateless MCP over POST /mcp against SQLite", () =>
+    withServer({}, async (handler) => {
+      const initialize = await handler(mcpRequest(initializeRpc));
+      expect(initialize.status).toBe(200);
+      const initialized = Schema.decodeUnknownSync(InitializeRpcResponseSchema)(
+        await initialize.json(),
+      );
+      expect(initialized.id).toBe(1);
+      expect(initialized.result.serverInfo.name).toBe("app-template");
+
+      const listed = await handler(
+        mcpRequest({ jsonrpc: "2.0", id: 2, method: "tools/list", params: {} }),
+      );
+      expect(listed.status).toBe(200);
+      const tools = Schema.decodeUnknownSync(ToolsListRpcResponseSchema)(await listed.json());
+      const toolNames = tools.result.tools.map((tool) => tool.name);
+      expect(toolNames).toContain("notes.create");
+      expect(toolNames).toContain("notes.list");
+
+      const created = await handler(
+        mcpRequest({
+          jsonrpc: "2.0",
+          id: 3,
+          method: "tools/call",
+          params: {
+            name: "notes.create",
+            arguments: { payload: { title: "MCP note", body: "From tools/call" } },
+          },
+        }),
+      );
+      expect(created.status).toBe(200);
+      const createResult = Schema.decodeUnknownSync(CreateNoteRpcResponseSchema)(
+        await created.json(),
+      );
+      expect(createResult.result.isError).not.toBe(true);
+      expect(createResult.result.structuredContent.note.title).toBe("MCP note");
+      expect(createResult.result.structuredContent.note.body).toBe("From tools/call");
+
+      const listedNotes = await handler(
+        mcpRequest({
+          jsonrpc: "2.0",
+          id: 4,
+          method: "tools/call",
+          params: { name: "notes.list", arguments: {} },
+        }),
+      );
+      expect(listedNotes.status).toBe(200);
+      const listResult = Schema.decodeUnknownSync(ListNotesRpcResponseSchema)(
+        await listedNotes.json(),
+      );
+      expect(listResult.result.isError).not.toBe(true);
+      expect(listResult.result.structuredContent.notes).toHaveLength(1);
+      expect(listResult.result.structuredContent.notes[0]?.id).toBe(
+        createResult.result.structuredContent.note.id,
+      );
+
+      const apiNotes = await handler(new Request("http://app.test/api/notes"));
+      expect(apiNotes.status).toBe(200);
+      const notes = Schema.decodeUnknownSync(NotesListResponseSchema)(await apiNotes.json());
+      expect(notes.notes.map((note) => note.id)).toEqual([
+        createResult.result.structuredContent.note.id,
+      ]);
+    }));
+
+  it("enforces API_TOKEN on /mcp and forwards it to in-process API calls", () =>
+    withServer({ apiToken: "secret-token" }, async (handler) => {
+      const missing = await handler(mcpRequest(initializeRpc));
+      expect(missing.status).toBe(401);
+      expect(await missing.json()).toEqual({
+        error: "unauthorized",
+        message: "Missing or invalid bearer token",
+      });
+
+      const wrong = await handler(
+        mcpRequest(initializeRpc, { authorization: "Bearer wrong-token" }),
+      );
+      expect(wrong.status).toBe(401);
+
+      const valid = await handler(
+        mcpRequest(initializeRpc, { authorization: "Bearer secret-token" }),
+      );
+      expect(valid.status).toBe(200);
+
+      const created = await handler(
+        mcpRequest(
+          {
+            jsonrpc: "2.0",
+            id: 2,
+            method: "tools/call",
+            params: {
+              name: "notes.create",
+              arguments: { payload: { title: "Authorized note" } },
+            },
+          },
+          { authorization: "Bearer secret-token" },
+        ),
+      );
+      expect(created.status).toBe(200);
+      const createResult = Schema.decodeUnknownSync(CreateNoteRpcResponseSchema)(
+        await created.json(),
+      );
+      expect(createResult.result.isError).not.toBe(true);
+      expect(createResult.result.structuredContent.note.body).toBe("");
+
+      const getMcp = await handler(
+        new Request("http://app.test/mcp", {
+          headers: { accept: "text/event-stream", authorization: "Bearer secret-token" },
+        }),
+      );
+      expect(getMcp.status).toBe(405);
+    }));
+
+  it("allows CORS preflight OPTIONS on /mcp when API_TOKEN is set", () =>
+    withServer({ apiToken: "secret-token" }, async (handler) => {
+      const response = await handler(
+        new Request("http://app.test/mcp", {
+          method: "OPTIONS",
+          headers: {
+            origin: "http://localhost:5173",
+            "access-control-request-method": "POST",
+            "access-control-request-headers": "accept,authorization,content-type",
+          },
+        }),
+      );
+      expect(response.status).not.toBe(401);
+      expect(response.headers.get("access-control-allow-methods")).toContain("POST");
     }));
 
   it("serves static assets with SPA fallback at /", () =>

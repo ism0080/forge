@@ -114,5 +114,7 @@ export const decodeAssetSegments = (pathname: string): ReadonlyArray<string> | u
 export const isApiPath = (pathname: string): boolean =>
   pathname === "/api" ||
   pathname.startsWith("/api/") ||
+  pathname === "/mcp" ||
+  pathname.startsWith("/mcp/") ||
   pathname === "/health" ||
   pathname === "/openapi.json";

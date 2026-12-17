@@ -9,6 +9,10 @@
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
+    },
+    "./http": {
+      "types": "./dist/http.d.ts",
+      "import": "./dist/http.js"
     }
   },
   "scripts": {
@@ -17,7 +21,6 @@
   },
   "dependencies": {
     "@app/core": "workspace:*",
-    "@app/sdk": "workspace:*",
     "@modelcontextprotocol/sdk": "^1.32.2",
     "effect": "4.2.1"
   },

@@ -26,12 +26,13 @@ Dependencies flow one direction; nothing imports "up":
 - `packages/db` — Drizzle SQLite schema (`src/schema.ts`) and generated
   migrations (`migrations/`), shared by the Node and Cloudflare adapters.
 - `packages/runtime` — runtime-agnostic ports and `HttpApiBuilder` handlers over
-  the contract; serves `/openapi.json`; middleware and static asset helpers.
-  Adapters build on this.
+  the contract; serves `/openapi.json`; middleware (`/api/*` and `/mcp` auth)
+  and static asset helpers. Adapters build on this.
 - `packages/sdk` — client surface (`createClient`) and typed `AppApiError`
   mapping; consumes `core` only.
-- `packages/mcp` — stdio MCP server and tool handlers projected from `core`;
-  consumes `core` only and never depends on `runtime` or the apps.
+- `packages/mcp` — stdio MCP server, stateless Streamable HTTP MCP handler
+  (`@app/mcp/http`, `POST /mcp` on both adapters), and tool handlers projected
+  from `core`; consumes `core` only and never depends on `runtime` or the apps.
 - `packages/cli` — the `app` CLI; composes `core`, `sdk`, and `mcp`; projects
   every `Api` endpoint dynamically into subcommands; also has built-in `mcp`
   and `cloud` subcommands. Never imports `runtime` or the apps.
@@ -139,10 +140,14 @@ source of truth.
 
 ## Auth
 
-`API_TOKEN` is optional. When set, `/api/*` requires
+`API_TOKEN` is optional. When set, `/api/*` and `/mcp` require
 `Authorization: Bearer <token>`; `/health`, `/openapi.json`, and static PWA
-assets stay open. CLI and MCP accept `--token` or fall back to `API_TOKEN`; the
-SDK accepts `token`. Leave `API_TOKEN` unset for local development.
+assets stay open. The remote MCP endpoint is stateless Streamable HTTP at
+`POST /mcp` (JSON responses, no sessions or SSE streams; `GET /mcp` returns
+`405`) and is mounted by both `apps/server` and `apps/cloud` using the shared
+auth/CORS middleware and an in-process API fetch. CLI and MCP accept `--token`
+or fall back to `API_TOKEN`; the SDK accepts `token`. Leave `API_TOKEN` unset
+for local development.
 
 ## Lint rules
 

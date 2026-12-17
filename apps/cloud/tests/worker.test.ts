@@ -130,6 +130,60 @@ const jsonRequest = (
     body: encodeJson(body),
   });
 
+const mcpRequest = (body: Schema.Json, headers: Readonly<Record<string, string>> = {}): Request =>
+  jsonRequest("https://app.test/mcp", "POST", body, {
+    accept: "application/json, text/event-stream",
+    ...headers,
+  });
+
+const InitializeRpcResponseSchema = Schema.Struct({
+  jsonrpc: Schema.Literal("2.0"),
+  id: Schema.Finite,
+  result: Schema.Struct({
+    serverInfo: Schema.Struct({
+      name: Schema.String,
+      version: Schema.String,
+    }),
+  }),
+});
+
+const ToolsListRpcResponseSchema = Schema.Struct({
+  jsonrpc: Schema.Literal("2.0"),
+  id: Schema.Finite,
+  result: Schema.Struct({
+    tools: Schema.Array(Schema.Struct({ name: Schema.String })),
+  }),
+});
+
+const CreateNoteRpcResponseSchema = Schema.Struct({
+  jsonrpc: Schema.Literal("2.0"),
+  id: Schema.Finite,
+  result: Schema.Struct({
+    isError: Schema.optional(Schema.Boolean),
+    structuredContent: NoteResponseSchema,
+  }),
+});
+
+const ListNotesRpcResponseSchema = Schema.Struct({
+  jsonrpc: Schema.Literal("2.0"),
+  id: Schema.Finite,
+  result: Schema.Struct({
+    isError: Schema.optional(Schema.Boolean),
+    structuredContent: NotesListResponseSchema,
+  }),
+});
+
+const initializeRpc = {
+  jsonrpc: "2.0",
+  id: 1,
+  method: "initialize",
+  params: {
+    protocolVersion: "2025-11-25",
+    capabilities: {},
+    clientInfo: { name: "worker-test-client", version: "1.0.0" },
+  },
+} satisfies Schema.Json;
+
 describe("Cloud worker", () => {
   it("reports healthy on GET /health", async () => {
     const response = await worker.fetch(new Request("https://app.test/health"), makeEnv());
@@ -258,6 +312,167 @@ describe("Cloud worker", () => {
       env,
     );
     expect(missing.status).toBe(404);
+  });
+
+  it("serves stateless MCP over POST /mcp against D1", async () => {
+    const env = makeEnv();
+
+    const initialize = await handleFetch(mcpRequest(initializeRpc), env);
+    expect(initialize.status).toBe(200);
+    expect(initialize.headers.get("mcp-session-id")).toBeNull();
+    const initialized = Schema.decodeUnknownSync(InitializeRpcResponseSchema)(
+      await initialize.json(),
+    );
+    expect(initialized.id).toBe(1);
+    expect(initialized.result.serverInfo.name).toBe("app-template");
+
+    const listed = await handleFetch(
+      mcpRequest({ jsonrpc: "2.0", id: 2, method: "tools/list", params: {} }),
+      env,
+    );
+    expect(listed.status).toBe(200);
+    expect(listed.headers.get("mcp-session-id")).toBeNull();
+    const tools = Schema.decodeUnknownSync(ToolsListRpcResponseSchema)(await listed.json());
+    const toolNames = tools.result.tools.map((tool) => tool.name);
+    expect(toolNames).toContain("notes.create");
+    expect(toolNames).toContain("notes.list");
+
+    const created = await handleFetch(
+      mcpRequest({
+        jsonrpc: "2.0",
+        id: 3,
+        method: "tools/call",
+        params: {
+          name: "notes.create",
+          arguments: { payload: { title: "Worker MCP note", body: "From D1" } },
+        },
+      }),
+      env,
+    );
+    expect(created.status).toBe(200);
+    expect(created.headers.get("mcp-session-id")).toBeNull();
+    const createResult = Schema.decodeUnknownSync(CreateNoteRpcResponseSchema)(
+      await created.json(),
+    );
+    expect(createResult.result.isError).not.toBe(true);
+    expect(createResult.result.structuredContent.note.title).toBe("Worker MCP note");
+    expect(createResult.result.structuredContent.note.body).toBe("From D1");
+
+    const listedNotes = await handleFetch(
+      mcpRequest({
+        jsonrpc: "2.0",
+        id: 4,
+        method: "tools/call",
+        params: { name: "notes.list", arguments: {} },
+      }),
+      env,
+    );
+    expect(listedNotes.status).toBe(200);
+    expect(listedNotes.headers.get("mcp-session-id")).toBeNull();
+    const listResult = Schema.decodeUnknownSync(ListNotesRpcResponseSchema)(
+      await listedNotes.json(),
+    );
+    expect(listResult.result.isError).not.toBe(true);
+    expect(listResult.result.structuredContent.notes).toHaveLength(1);
+    expect(listResult.result.structuredContent.notes[0]?.id).toBe(
+      createResult.result.structuredContent.note.id,
+    );
+
+    const getMcp = await handleFetch(
+      new Request("https://app.test/mcp", { headers: { accept: "text/event-stream" } }),
+      env,
+    );
+    expect(getMcp.status).toBe(405);
+    expect(getMcp.headers.get("allow")).toContain("POST");
+    expect(getMcp.headers.get("content-type")).toBe("application/json");
+
+    const notification = await handleFetch(
+      mcpRequest({ jsonrpc: "2.0", method: "notifications/initialized" }),
+      env,
+    );
+    expect(notification.status).toBe(202);
+    expect(notification.headers.get("mcp-session-id")).toBeNull();
+
+    const deleted = await handleFetch(
+      new Request("https://app.test/mcp", { method: "DELETE" }),
+      env,
+    );
+    expect(deleted.status).toBe(200);
+    expect(deleted.headers.get("mcp-session-id")).toBeNull();
+    expect(await deleted.text()).toBe("");
+
+    const oversized = await handleFetch(
+      new Request("https://app.test/mcp", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          accept: "application/json, text/event-stream",
+          "content-length": String(5 * 1024 * 1024),
+        },
+        body: encodeJson(initializeRpc),
+      }),
+      env,
+    );
+    expect(oversized.status).toBe(413);
+  });
+
+  it("allows CORS preflight OPTIONS on /mcp when API_TOKEN is set", async () => {
+    const env = makeEnv({}, "secret-token");
+    const preflight = await handleFetch(
+      new Request("https://app.test/mcp", {
+        method: "OPTIONS",
+        headers: {
+          origin: "http://localhost:5173",
+          "access-control-request-method": "POST",
+          "access-control-request-headers": "accept,authorization,content-type",
+        },
+      }),
+      env,
+    );
+    expect(preflight.status).not.toBe(401);
+    expect(preflight.headers.get("access-control-allow-methods")).toContain("POST");
+  });
+
+  it("enforces API_TOKEN on /mcp and forwards it to in-process API calls", async () => {
+    const env = makeEnv({}, "secret-token");
+
+    const missing = await handleFetch(mcpRequest(initializeRpc), env);
+    expect(missing.status).toBe(401);
+
+    const wrong = await handleFetch(
+      mcpRequest(initializeRpc, { authorization: "Bearer wrong-token" }),
+      env,
+    );
+    expect(wrong.status).toBe(401);
+
+    const valid = await handleFetch(
+      mcpRequest(initializeRpc, { authorization: "Bearer secret-token" }),
+      env,
+    );
+    expect(valid.status).toBe(200);
+
+    const created = await handleFetch(
+      mcpRequest(
+        {
+          jsonrpc: "2.0",
+          id: 2,
+          method: "tools/call",
+          params: {
+            name: "notes.create",
+            arguments: { payload: { title: "Authorized D1 note" } },
+          },
+        },
+        { authorization: "Bearer secret-token" },
+      ),
+      env,
+    );
+    expect(created.status).toBe(200);
+    expect(created.headers.get("mcp-session-id")).toBeNull();
+    const createResult = Schema.decodeUnknownSync(CreateNoteRpcResponseSchema)(
+      await created.json(),
+    );
+    expect(createResult.result.isError).not.toBe(true);
+    expect(createResult.result.structuredContent.note.title).toBe("Authorized D1 note");
   });
 
   it("enforces API_TOKEN on /api/* but leaves health, OpenAPI, and static routes open", async () => {

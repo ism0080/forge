@@ -12,6 +12,7 @@ import {
   routes,
 } from "@app/runtime";
 import { d1NotesRepositoryLayer } from "./cartridges/notes.js";
+import { mcpRouterLayer } from "@app/mcp/http";
 
 export interface ForgeWorkerEnv {
   readonly ASSETS: Fetcher;
@@ -104,9 +105,10 @@ const makeServicesLayer = (env: ForgeWorkerEnv) =>
   Layer.mergeAll(d1NotesRepositoryLayer(env.DB), HttpServer.layerServices);
 
 const makeAppLayer = (env: ForgeWorkerEnv) => {
-  const routesWithServices = routes.pipe(Layer.provideMerge(makeServicesLayer(env)));
-  const authMiddleware = AuthMiddleware.pipe(Layer.provide(makeAuthConfigLayer(env.API_TOKEN)));
-  return Layer.mergeAll(routesWithServices, CorsMiddleware, authMiddleware);
+  const services = Layer.mergeAll(makeServicesLayer(env), makeAuthConfigLayer(env.API_TOKEN));
+  return Layer.mergeAll(routes, CorsMiddleware, AuthMiddleware, mcpRouterLayer).pipe(
+    Layer.provideMerge(services),
+  );
 };
 
 const buildWebHandler = (env: ForgeWorkerEnv) =>
@@ -116,7 +118,7 @@ export const handleFetch = async (request: Request, env: ForgeWorkerEnv): Promis
   const url = new URL(request.url);
   if (isApiPath(url.pathname)) {
     const { handler, dispose } = buildWebHandler(env);
-    return await handler(request).finally(() => dispose());
+    return await handler(request).finally(dispose);
   }
   return await serveStaticAsset(request, env);
 };

@@ -25,6 +25,23 @@ const JsonFromJsonString = Schema.fromJsonString(Schema.Json);
 const encodeJson = Schema.encodeSync(JsonFromJsonString);
 const decodeJson = Schema.decodeUnknownSync(JsonFromJsonString);
 
+const decodeBase64Bytes = (value: string): Uint8Array => {
+  const binary = atob(value);
+  const bytes = new Uint8Array(binary.length);
+  for (let index = 0; index < binary.length; index += 1) {
+    bytes[index] = binary.charCodeAt(index);
+  }
+  return bytes;
+};
+
+const encodeBase64Bytes = (bytes: Uint8Array): string => {
+  let binary = "";
+  for (const byte of bytes) {
+    binary += String.fromCharCode(byte);
+  }
+  return btoa(binary);
+};
+
 const ToolArgumentsSchema = Schema.Struct({
   params: Schema.optional(JsonRecordSchema),
   query: Schema.optional(JsonRecordSchema),
@@ -154,7 +171,7 @@ const buildRequestBody = (
       throw new Error(`Tool '${definition.name}' expects a base64 string payload`);
     }
     return {
-      value: new Uint8Array(Buffer.from(payload, "base64")),
+      value: decodeBase64Bytes(payload),
       contentType: "application/octet-stream",
     };
   }
@@ -178,7 +195,7 @@ const decodeResponse = async (
   }
   if (definition.outputEncoding === "base64") {
     const bytes = new Uint8Array(await response.arrayBuffer());
-    return Buffer.from(bytes).toString("base64");
+    return encodeBase64Bytes(bytes);
   }
   const text = await response.text();
   if (definition.outputEncoding === "text") {

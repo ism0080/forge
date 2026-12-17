@@ -16,7 +16,8 @@ endpoints appear in every surface without manual wiring.
 - `packages/runtime` — runtime-agnostic ports, `HttpApiBuilder` handlers,
   middleware, and static asset helpers. Serves `/openapi.json`.
 - `packages/sdk` — typed client (`createClient`) and `AppApiError` mapping.
-- `packages/mcp` — stdio MCP server and tool handlers backed by the contract.
+- `packages/mcp` — stdio MCP server, stateless Streamable HTTP MCP handler
+  (`@app/mcp/http`), and tool handlers backed by the contract.
 - `packages/cli` — the `app` CLI: dynamic `<group> <endpoint>` commands plus
   built-in `mcp` and `cloud` commands.
 - `packages/oxlint-plugin` — oxlint rules and profiles used by this repo.
@@ -27,7 +28,8 @@ endpoints appear in every surface without manual wiring.
 - `apps/web` — living React 19 PWA reference app using `@app/sdk`, TanStack
   Query/Router, Tailwind CSS v4, shadcn/ui, and vite-plugin-pwa.
 - `apps/server/Dockerfile` + `docker-compose.yml` — single container serving the
-  PWA at `/` and the API at `/api/*` + `/health` on port `8787`.
+  PWA at `/` and the API at `/api/*`, MCP at `/mcp`, and `/health` on port
+  `8787`.
 - `AGENTS.md` — step-by-step app-generation playbook for AI agents and humans.
 
 ## Requirements
@@ -58,6 +60,7 @@ API endpoints currently include:
 
 - `GET /health` — `{ "healthy": true }`
 - `GET /openapi.json` — OpenAPI document titled from `APP_CONFIG.name`
+- `POST /mcp` — stateless Streamable HTTP MCP endpoint (JSON-RPC, JSON responses)
 - `GET /api/notes`, `POST /api/notes`
 - `GET /api/notes/:id`, `PATCH /api/notes/:id`, `DELETE /api/notes/:id`
 
@@ -147,11 +150,42 @@ node packages/cli/dist/index.js mcp --base-url http://localhost:8787 --token <to
 `notes.create`, `notes.update`, `notes.delete`) and call the same HTTP API.
 `--base-url` and `--token` override `API_BASE_URL` / `API_TOKEN`.
 
+### Remote MCP over Streamable HTTP (`POST /mcp`)
+
+Both adapters also expose the same tools over a stateless MCP Streamable HTTP
+endpoint at `POST /mcp` (JSON responses only — no sessions or long-lived SSE
+streams; `GET /mcp` returns `405`). Tool calls run in-process against the same
+routes and services as the HTTP API, so there is no loopback request.
+
+Use the local Node/Docker URL or the deployed Cloudflare Worker URL:
+
+```json
+{
+  "mcpServers": {
+    "app-template": {
+      "type": "http",
+      "url": "http://localhost:8787/mcp",
+      "headers": {
+        "Authorization": "Bearer <API_TOKEN>"
+      }
+    }
+  }
+}
+```
+
+For Cloudflare, replace the URL with `https://<worker>.workers.dev/mcp`. The
+`Authorization` header is optional when `API_TOKEN` is unset and required when
+`API_TOKEN` is configured (the incoming bearer token is validated by the shared
+`AuthMiddleware` and forwarded to in-process API calls). Clients must send
+`Accept: application/json, text/event-stream` and
+`Content-Type: application/json` on `POST /mcp` per the MCP Streamable HTTP
+specification.
+
 ## API_TOKEN auth
 
 `API_TOKEN` is optional and disabled when unset (the default for local
-development). When set to a non-empty value, `/api/*` requests must send
-`Authorization: Bearer <token>`:
+development). When set to a non-empty value, `/api/*` and `/mcp` requests must
+send `Authorization: Bearer <token>`:
 
 - Web SDK: pass `token` to `createClient({ baseUrl, token })`.
 - CLI / MCP: pass `--token` or set `API_TOKEN`.

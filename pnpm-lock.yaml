@@ -227,6 +227,9 @@ importers:
       '@app/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@app/mcp':
+        specifier: workspace:*
+        version: link:../../packages/mcp
       '@app/runtime':
         specifier: workspace:*
         version: link:../../packages/runtime
@@ -258,6 +261,9 @@ importers:
       '@app/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@app/mcp':
+        specifier: workspace:*
+        version: link:../../packages/mcp
       '@app/runtime':
         specifier: workspace:*
         version: link:../../packages/runtime
@@ -403,9 +409,6 @@ importers:
       '@app/core':
         specifier: workspace:*
         version: link:../core
-      '@app/sdk':
-        specifier: workspace:*
-        version: link:../sdk
       '@modelcontextprotocol/sdk':
         specifier: ^1.32.2
         version: 1.32.2(zod@4.6.7)

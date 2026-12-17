@@ -31,6 +31,7 @@ export const makeAuthConfigLayer = (token: string | undefined): Layer.Layer<Auth
   Layer.succeed(AuthConfigService, { apiToken: authTokenOption(token) });
 
 const API_PREFIX = "/api";
+const MCP_PATH = "/mcp";
 const BEARER_PREFIX = "Bearer ";
 const TEXT_ENCODER = new TextEncoder();
 
@@ -79,7 +80,12 @@ export const AuthMiddleware = HttpRouter.middleware(
         }
 
         const pathname = new URL(request.url, "http://localhost").pathname;
-        if (pathname !== API_PREFIX && !pathname.startsWith(`${API_PREFIX}/`)) {
+        const isProtectedPath =
+          pathname === API_PREFIX ||
+          pathname.startsWith(`${API_PREFIX}/`) ||
+          pathname === MCP_PATH ||
+          pathname.startsWith(`${MCP_PATH}/`);
+        if (!isProtectedPath) {
           return yield* httpEffect;
         }
 

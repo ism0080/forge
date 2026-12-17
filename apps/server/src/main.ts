@@ -3,6 +3,7 @@ import { createServer } from "node:http";
 import { NodeHttpServer, NodeRuntime } from "@effect/platform-node";
 import { Config, Effect, Layer } from "effect";
 import { HttpRouter } from "effect/http";
+import { mcpRouterLayer } from "@app/mcp/http";
 import {
   AuthConfigService,
   AuthMiddleware,
@@ -68,7 +69,7 @@ const MiddlewareLive = Layer.unwrap(
   }),
 );
 
-const ApplicationLayer = Layer.mergeAll(routes, StaticLive, MiddlewareLive);
+const ApplicationLayer = Layer.mergeAll(routes, StaticLive, mcpRouterLayer, MiddlewareLive);
 
 const ServedHttpLive = HttpRouter.serve(ApplicationLayer).pipe(Layer.provide(ServerLive));
 
