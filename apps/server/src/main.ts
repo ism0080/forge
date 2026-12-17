@@ -8,6 +8,8 @@ import {
   AuthConfigService,
   AuthMiddleware,
   CorsMiddleware,
+  LoggingLayer,
+  RequestIdMiddleware,
   routes,
   serverConfig,
 } from "@app/runtime";
@@ -33,6 +35,7 @@ const NotesRepositoryLive = SqliteNotesRepositoryLayer.pipe(Layer.provide(NodeSe
 
 const RequiredServicesLive = Layer.mergeAll(
   AuthConfigService.layer,
+  LoggingLayer,
   NodeServicesLive,
   RequestBodyLimitCartridge.layer,
   cacheCartridge.layer,
@@ -60,6 +63,7 @@ const MiddlewareLive = Layer.unwrap(
     const disabledValue = yield* Config.String("DISABLED_CARTRIDGES").pipe(Config.withDefault(""));
     const disabled = new Set(parseDisabledCartridges(disabledValue));
     return Layer.mergeAll(
+      RequestIdMiddleware,
       CorsMiddleware,
       AuthMiddleware,
       optionalCartridge(rateLimitCartridge, disabled),
@@ -69,7 +73,9 @@ const MiddlewareLive = Layer.unwrap(
 
 const ApplicationLayer = Layer.mergeAll(routes, StaticLive, mcpRouterLayer, MiddlewareLive);
 
-const ServedHttpLive = HttpRouter.serve(ApplicationLayer).pipe(Layer.provide(ServerLive));
+const ServedHttpLive = HttpRouter.serve(ApplicationLayer, { disableLogger: true }).pipe(
+  Layer.provide(ServerLive),
+);
 
 const main = ServedHttpLive.pipe(Layer.provideMerge(RequiredServicesLive));
 

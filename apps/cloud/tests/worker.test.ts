@@ -10,7 +10,7 @@ import {
   StorageNotFoundError,
 } from "@app/core";
 import { loadMigrations } from "@app/db";
-import { StorageService } from "@app/runtime";
+import { REQUEST_ID_HEADER, StorageService } from "@app/runtime";
 import type { AppWorkerEnv } from "../src/index.js";
 import { makeR2StorageLayer } from "../src/cartridges/storage.js";
 import worker, { handleFetch } from "../src/worker.js";
@@ -242,7 +242,50 @@ const initializeRpc = {
   },
 } satisfies Schema.Json;
 
+const UUID_V4_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u;
+
 describe("Cloud worker", () => {
+  it("generates and echoes x-request-id headers", async () => {
+    const env = makeEnv();
+
+    const generated = await handleFetch(new Request("https://app.test/health"), env);
+    expect(generated.headers.get(REQUEST_ID_HEADER)).toMatch(UUID_V4_PATTERN);
+
+    const echoed = await handleFetch(
+      new Request("https://app.test/health", {
+        headers: { [REQUEST_ID_HEADER]: "client-req_123.abc" },
+      }),
+      env,
+    );
+    expect(echoed.headers.get(REQUEST_ID_HEADER)).toBe("client-req_123.abc");
+
+    const invalid = await handleFetch(
+      new Request("https://app.test/health", {
+        headers: { [REQUEST_ID_HEADER]: "invalid request id" },
+      }),
+      env,
+    );
+    const invalidId = invalid.headers.get(REQUEST_ID_HEADER);
+    expect(invalidId).toMatch(UUID_V4_PATTERN);
+    expect(invalidId).not.toBe("invalid request id");
+
+    const oversizedValue = "a".repeat(129);
+    const oversized = await handleFetch(
+      new Request("https://app.test/health", {
+        headers: { [REQUEST_ID_HEADER]: oversizedValue },
+      }),
+      env,
+    );
+    expect(oversized.headers.get(REQUEST_ID_HEADER)).toMatch(UUID_V4_PATTERN);
+  });
+
+  it("includes x-request-id on middleware-generated error responses", async () => {
+    const env = makeEnv({}, "secret-token");
+    const unauthorized = await handleFetch(new Request("https://app.test/api/notes"), env);
+    expect(unauthorized.status).toBe(401);
+    expect(unauthorized.headers.get(REQUEST_ID_HEADER)).toMatch(UUID_V4_PATTERN);
+  });
+
   it.effect("makeR2StorageLayer stores, reads, lists, and deletes objects", () =>
     Effect.gen(function* () {
       const bucket = makeR2Bucket();
@@ -531,6 +574,7 @@ describe("Cloud worker", () => {
     );
     expect(preflight.status).not.toBe(401);
     expect(preflight.headers.get("access-control-allow-methods")).toContain("POST");
+    expect(preflight.headers.get(REQUEST_ID_HEADER)).toMatch(UUID_V4_PATTERN);
   });
 
   it("enforces API_TOKEN on /mcp and forwards it to in-process API calls", async () => {

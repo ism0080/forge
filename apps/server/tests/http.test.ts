@@ -8,7 +8,14 @@ import * as HttpRouter from "effect/http/HttpRouter";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { AuthConfigService, AuthMiddleware, CorsMiddleware, routes } from "@app/runtime";
+import {
+  AuthConfigService,
+  AuthMiddleware,
+  CorsMiddleware,
+  REQUEST_ID_HEADER,
+  RequestIdMiddleware,
+  routes,
+} from "@app/runtime";
 import { mcpRouterLayer } from "@app/mcp/http";
 import { SqliteNotesRepositoryLayer } from "../src/cartridges/db/index.js";
 import { staticFilesLayer } from "../src/cartridges/http/static.js";
@@ -34,7 +41,14 @@ const makeAppLayer = (root: string, options: ServerOptions = {}) => {
   );
   const staticLayer =
     options.setupStatic === undefined ? Layer.empty : staticFilesLayer(options.setupStatic(root));
-  const app = Layer.mergeAll(routes, staticLayer, mcpRouterLayer, CorsMiddleware, AuthMiddleware);
+  const app = Layer.mergeAll(
+    routes,
+    staticLayer,
+    mcpRouterLayer,
+    RequestIdMiddleware,
+    CorsMiddleware,
+    AuthMiddleware,
+  );
   return app.pipe(Layer.provideMerge(Layer.mergeAll(services, infra)));
 };
 
@@ -118,7 +132,47 @@ const initializeRpc = {
   },
 } satisfies Schema.Json;
 
+const UUID_V4_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u;
+
 describe("HTTP contract", () => {
+  it("generates and echoes x-request-id headers", () =>
+    withServer({}, async (handler) => {
+      const generated = await handler(new Request("http://app.test/health"));
+      const generatedId = generated.headers.get(REQUEST_ID_HEADER);
+      expect(generatedId).toMatch(UUID_V4_PATTERN);
+
+      const echoed = await handler(
+        new Request("http://app.test/health", {
+          headers: { [REQUEST_ID_HEADER]: "client-req_123.abc" },
+        }),
+      );
+      expect(echoed.headers.get(REQUEST_ID_HEADER)).toBe("client-req_123.abc");
+
+      const invalid = await handler(
+        new Request("http://app.test/health", {
+          headers: { [REQUEST_ID_HEADER]: "invalid request id" },
+        }),
+      );
+      const invalidId = invalid.headers.get(REQUEST_ID_HEADER);
+      expect(invalidId).toMatch(UUID_V4_PATTERN);
+      expect(invalidId).not.toBe("invalid request id");
+
+      const oversizedValue = "a".repeat(129);
+      const oversized = await handler(
+        new Request("http://app.test/health", {
+          headers: { [REQUEST_ID_HEADER]: oversizedValue },
+        }),
+      );
+      expect(oversized.headers.get(REQUEST_ID_HEADER)).toMatch(UUID_V4_PATTERN);
+    }));
+
+  it("includes x-request-id on middleware-generated error responses", () =>
+    withServer({ apiToken: "secret-token" }, async (handler) => {
+      const unauthorized = await handler(new Request("http://app.test/api/notes"));
+      expect(unauthorized.status).toBe(401);
+      expect(unauthorized.headers.get(REQUEST_ID_HEADER)).toMatch(UUID_V4_PATTERN);
+    }));
+
   it("reports health", () =>
     withServer({}, async (handler) => {
       const response = await handler(new Request("http://app.test/health"));
@@ -249,6 +303,7 @@ describe("HTTP contract", () => {
         }),
       );
       expect(response.status).not.toBe(401);
+      expect(response.headers.get(REQUEST_ID_HEADER)).toMatch(UUID_V4_PATTERN);
     }));
 
   it("serves stateless MCP over POST /mcp against SQLite", () =>

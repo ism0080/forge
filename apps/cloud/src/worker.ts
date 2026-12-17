@@ -4,13 +4,18 @@ import { Layer, Schema } from "effect";
 import { HttpRouter, HttpServer } from "effect/http";
 import {
   AuthMiddleware,
+  CacheService,
   CorsMiddleware,
+  InMemoryCacheLayer,
+  RequestIdMiddleware,
   contentTypeFor,
   decodeAssetSegments,
   isApiPath,
   makeAuthConfigLayer,
+  makeLoggingConfigLayer,
   routes,
 } from "@app/runtime";
+import { kvCacheLayer } from "./cartridges/cache.js";
 import { d1NotesRepositoryLayer } from "./cartridges/notes.js";
 import { r2StorageLayer } from "./cartridges/storage.js";
 import { mcpRouterLayer } from "@app/mcp/http";
@@ -19,7 +24,10 @@ export interface AppWorkerEnv {
   readonly ASSETS: Fetcher;
   readonly DB: D1Database;
   readonly STORAGE: R2Bucket;
+  readonly CACHE?: KVNamespace;
   readonly API_TOKEN?: string;
+  readonly LOG_LEVEL?: string;
+  readonly LOG_FORMAT?: string;
 }
 
 const ErrorResponseSchema = Schema.Struct({
@@ -103,18 +111,35 @@ const serveStaticAsset = async (request: Request, env: AppWorkerEnv): Promise<Re
   return withContentType(index, request, "index.html");
 };
 
+const makeCacheServiceLayer = (env: AppWorkerEnv): Layer.Layer<CacheService> =>
+  env.CACHE === undefined ? InMemoryCacheLayer : kvCacheLayer(env.CACHE);
+
 const makeServicesLayer = (env: AppWorkerEnv) =>
   Layer.mergeAll(
     d1NotesRepositoryLayer(env.DB),
     r2StorageLayer(env.STORAGE),
+    makeCacheServiceLayer(env),
     HttpServer.layerServices,
   );
 
 const makeAppLayer = (env: AppWorkerEnv) => {
-  const services = Layer.mergeAll(makeServicesLayer(env), makeAuthConfigLayer(env.API_TOKEN));
-  return Layer.mergeAll(routes, CorsMiddleware, AuthMiddleware, mcpRouterLayer).pipe(
-    Layer.provideMerge(services),
+  const logging = makeLoggingConfigLayer({
+    logLevel: env.LOG_LEVEL,
+    logFormat: env.LOG_FORMAT,
+    nodeEnv: "production",
+  });
+  const services = Layer.mergeAll(
+    makeServicesLayer(env),
+    makeAuthConfigLayer(env.API_TOKEN),
+    logging,
   );
+  return Layer.mergeAll(
+    routes,
+    RequestIdMiddleware,
+    CorsMiddleware,
+    AuthMiddleware,
+    mcpRouterLayer,
+  ).pipe(Layer.provideMerge(services));
 };
 
 const buildWebHandler = (env: AppWorkerEnv) =>

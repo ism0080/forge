@@ -9,6 +9,17 @@ export {
 } from "./middleware/auth.js";
 export type { AuthConfig } from "./middleware/auth.js";
 
+// Request logging and request IDs
+export { REQUEST_ID_HEADER, RequestIdMiddleware } from "./middleware/request-id.js";
+export {
+  LoggingLayer,
+  LogLevelConfigLayer,
+  makeLoggingConfigLayer,
+  parseLogFormat,
+  parseLogLevel,
+} from "./logging/index.js";
+export type { LogFormat, LoggingConfig, LoggingConfigOverrides } from "./logging/index.js";
+
 // Cartridge primitives
 export {
   cartridgeFromLayer,
