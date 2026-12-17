@@ -121,12 +121,10 @@ export const openSqliteDatabase = (databasePath: string): DatabaseSync => {
 };
 
 export const makeSqliteNotesRepository = (db: DatabaseSync): NotesRepositoryApi => {
-  const list = Effect.fn("SqliteNotesRepository.list")(() =>
-    runSync("listNotes", () => {
-      const rows = decodeNoteRows(db.prepare(SELECT_ALL_NOTES_SQL).all());
-      return rows.map(toNote);
-    }),
-  );
+  const list: Effect.Effect<ReadonlyArray<Note>, DbOperationError> = runSync("listNotes", () => {
+    const rows = decodeNoteRows(db.prepare(SELECT_ALL_NOTES_SQL).all());
+    return rows.map(toNote);
+  });
 
   const readRow = (id: NoteId): Effect.Effect<NoteRow | undefined, DbOperationError> =>
     runSync("getNote", () => {

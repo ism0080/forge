@@ -47,15 +47,13 @@ const currentIsoTimestamp = Effect.gen(function* () {
 });
 
 export const makeD1NotesRepository = (db: D1Database): NotesRepositoryApi => {
-  const list = Effect.fn("D1NotesRepository.list")(() =>
-    Effect.gen(function* () {
-      const result = yield* runStatement("listNotes", () => db.prepare(SELECT_ALL_NOTES_SQL).all());
-      const rows = yield* decodeNoteRows(result.results).pipe(
-        Effect.mapError(toDecodeError("listNotes")),
-      );
-      return rows.map(toNote);
-    }),
-  );
+  const list: Effect.Effect<ReadonlyArray<Note>, DbOperationError> = Effect.gen(function* () {
+    const result = yield* runStatement("listNotes", () => db.prepare(SELECT_ALL_NOTES_SQL).all());
+    const rows = yield* decodeNoteRows(result.results).pipe(
+      Effect.mapError(toDecodeError("listNotes")),
+    );
+    return rows.map(toNote);
+  }).pipe(Effect.withSpan("D1NotesRepository.list"));
 
   const readRow = (id: NoteId): Effect.Effect<NoteRow | undefined, DbOperationError> =>
     Effect.gen(function* () {

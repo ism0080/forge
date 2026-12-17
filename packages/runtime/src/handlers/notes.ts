@@ -11,9 +11,9 @@ export const NotesHandler = HttpApiBuilder.group(Api, "notes", (handlers) =>
     .handle("notes.list", () =>
       Effect.gen(function* () {
         const repository = yield* NotesRepository;
-        const notes = yield* repository
-          .list()
-          .pipe(Effect.catchTag("DbOperationError", toInternalError("notes")));
+        const notes = yield* repository.list.pipe(
+          Effect.catchTag("DbOperationError", toInternalError("notes")),
+        );
         return { notes };
       }),
     )

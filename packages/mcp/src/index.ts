@@ -1,21 +1,23 @@
 import { readFileSync } from "node:fs";
+import { APP_CONFIG } from "@app/core";
 import type { McpToolDefinition } from "@app/core/capabilities";
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { CallToolRequestSchema, ListToolsRequestSchema } from "@modelcontextprotocol/sdk/types.js";
 import type { CallToolResult, Tool } from "@modelcontextprotocol/sdk/types.js";
 import { Option, Schema } from "effect";
-import { createForgeToolHandlers, decodeForgeToolArguments } from "./tools.js";
-import type { ForgeMcpToolHandler, ForgeMcpToolOptions } from "./tools.js";
+import { createAppToolHandlers, decodeAppToolArguments } from "./tools.js";
+import type { AppMcpToolHandler, AppMcpToolOptions } from "./tools.js";
 
-export type ForgeMcpServerOptions = ForgeMcpToolOptions;
+export { createAppToolHandlers, decodeAppToolArguments } from "./tools.js";
+export type AppMcpServerOptions = AppMcpToolOptions;
 export type {
-  ForgeMcpFetch,
-  ForgeMcpFetchRequest,
-  ForgeMcpToolHandler,
-  ForgeMcpToolOptions,
-  ForgeToolArguments,
-  ForgeToolStructuredContent,
+  AppMcpFetch,
+  AppMcpFetchRequest,
+  AppMcpToolHandler,
+  AppMcpToolOptions,
+  AppToolArguments,
+  AppToolStructuredContent,
 } from "./tools.js";
 
 const PackageJsonSchema = Schema.Struct({ version: Schema.String });
@@ -51,14 +53,14 @@ const toMcpTool = (definition: McpToolDefinition): Tool => ({
   outputSchema: requireMutableSchema(definition.outputSchema),
 });
 
-export const createForgeMcpServer = (options: ForgeMcpServerOptions): Server => {
-  const handlers = createForgeToolHandlers(options);
+export const createAppMcpServer = (options: AppMcpServerOptions): Server => {
+  const handlers = createAppToolHandlers(options);
   const definitions = Array.from(handlers.values(), (handler) => handler.definition);
   const server = new Server(
-    { name: "@app/mcp", version: SERVER_VERSION },
+    { name: APP_CONFIG.slug, version: SERVER_VERSION },
     {
       capabilities: { tools: {} },
-      instructions: "Use the App capability tools to check health and manage notes.",
+      instructions: `Use the ${APP_CONFIG.name} capability tools to interact with the API.`,
     },
   );
 
@@ -67,7 +69,7 @@ export const createForgeMcpServer = (options: ForgeMcpServerOptions): Server => 
   }));
 
   server.setRequestHandler(CallToolRequestSchema, async (request) => {
-    const handler: ForgeMcpToolHandler | undefined = handlers.get(request.params.name);
+    const handler: AppMcpToolHandler | undefined = handlers.get(request.params.name);
     if (handler === undefined) {
       return errorResult(`Unknown tool '${request.params.name}'`);
     }
@@ -77,7 +79,7 @@ export const createForgeMcpServer = (options: ForgeMcpServerOptions): Server => 
     if (Option.isNone(jsonArguments)) {
       return errorResult(`Invalid arguments for tool '${request.params.name}'`);
     }
-    const decodedArguments = decodeForgeToolArguments(jsonArguments.value);
+    const decodedArguments = decodeAppToolArguments(jsonArguments.value);
     if (Option.isNone(decodedArguments)) {
       return errorResult(`Invalid arguments for tool '${request.params.name}'`);
     }
@@ -94,8 +96,8 @@ export const createForgeMcpServer = (options: ForgeMcpServerOptions): Server => 
   return server;
 };
 
-export const startForgeMcpStdioServer = async (options: ForgeMcpServerOptions): Promise<void> => {
-  const server = createForgeMcpServer(options);
+export const startAppMcpStdioServer = async (options: AppMcpServerOptions): Promise<void> => {
+  const server = createAppMcpServer(options);
   const transport = new StdioServerTransport();
   await server.connect(transport);
   await new Promise<void>((resolve) => {

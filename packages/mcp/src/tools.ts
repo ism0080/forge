@@ -5,19 +5,19 @@ import { Effect, Option, Predicate, Schema } from "effect";
 import { FetchHttpClient, HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
 import type { Mutable } from "effect/Types";
 
-export interface ForgeMcpFetchRequest {
+export interface AppMcpFetchRequest {
   readonly method: string;
   readonly headers?: Readonly<Record<string, string>>;
   readonly body?: string | Uint8Array;
 }
 
-export type ForgeMcpFetch = (url: string, request: ForgeMcpFetchRequest) => Promise<Response>;
+export type AppMcpFetch = (url: string, request: AppMcpFetchRequest) => Promise<Response>;
 
-export interface ForgeMcpToolOptions {
+export interface AppMcpToolOptions {
   readonly baseUrl: string;
   readonly token?: string;
   readonly tools?: ReadonlyArray<McpToolDefinition>;
-  readonly fetch?: ForgeMcpFetch;
+  readonly fetch?: AppMcpFetch;
 }
 
 const JsonRecordSchema = Schema.Record(Schema.String, Schema.Json);
@@ -31,16 +31,16 @@ const ToolArgumentsSchema = Schema.Struct({
   payload: Schema.optional(Schema.Json),
 });
 
-export type ForgeToolArguments = Schema.Schema.Type<typeof ToolArgumentsSchema>;
+export type AppToolArguments = Schema.Schema.Type<typeof ToolArgumentsSchema>;
 
-export type ForgeToolStructuredContent = Schema.JsonObject;
+export type AppToolStructuredContent = Schema.JsonObject;
 
-export interface ForgeMcpToolHandler {
+export interface AppMcpToolHandler {
   readonly definition: McpToolDefinition;
-  readonly execute: (args: ForgeToolArguments) => Promise<ForgeToolStructuredContent>;
+  readonly execute: (args: AppToolArguments) => Promise<AppToolStructuredContent>;
 }
 
-export const decodeForgeToolArguments = (value: Schema.Json): Option.Option<ForgeToolArguments> =>
+export const decodeAppToolArguments = (value: Schema.Json): Option.Option<AppToolArguments> =>
   Schema.decodeUnknownOption(ToolArgumentsSchema)(value);
 
 const HttpMethodSchema = Schema.Literals([
@@ -59,7 +59,7 @@ const httpClientLayer = FetchHttpClient.layer;
 
 const buildHttpRequest = (
   url: string,
-  request: ForgeMcpFetchRequest,
+  request: AppMcpFetchRequest,
 ): HttpClientRequest.HttpClientRequest => {
   const method = Schema.decodeUnknownSync(HttpMethodSchema)(request.method);
   let httpRequest = HttpClientRequest.make(method)(url);
@@ -76,7 +76,7 @@ const buildHttpRequest = (
   return httpRequest;
 };
 
-const defaultFetch: ForgeMcpFetch = async (url, request) => {
+const defaultFetch: AppMcpFetch = async (url, request) => {
   const response = await Effect.runPromise(
     HttpClient.execute(buildHttpRequest(url, request)).pipe(Effect.provide(httpClientLayer)),
   );
@@ -124,7 +124,7 @@ const substitutePath = (
   return path;
 };
 
-const buildQuery = (args: ForgeToolArguments): string => {
+const buildQuery = (args: AppToolArguments): string => {
   const query = args.query ?? {};
   const search = new URLSearchParams();
   for (const [key, value] of Object.entries(query)) {
@@ -193,7 +193,7 @@ const decodeResponse = async (
 const toStructuredContent = (
   definition: McpToolDefinition,
   result: Schema.Json,
-): ForgeToolStructuredContent => {
+): AppToolStructuredContent => {
   if (definition.outputMode === "none") {
     return {};
   }
@@ -206,19 +206,19 @@ const toStructuredContent = (
 interface ToolRuntime {
   readonly baseUrl: string;
   readonly token: string;
-  readonly fetch: ForgeMcpFetch;
+  readonly fetch: AppMcpFetch;
 }
 
 const dispatchDefinition = async (
   runtime: ToolRuntime,
   definition: McpToolDefinition,
-  args: ForgeToolArguments,
-): Promise<ForgeToolStructuredContent> => {
+  args: AppToolArguments,
+): Promise<AppToolStructuredContent> => {
   const params = args.params ?? {};
   const path = substitutePath(definition, params);
   const query = buildQuery(args);
   const url = `${runtime.baseUrl}${path}${query}`;
-  const request: Mutable<ForgeMcpFetchRequest> = { method: definition.method };
+  const request: Mutable<AppMcpFetchRequest> = { method: definition.method };
   const requestBody = buildRequestBody(definition, args.payload);
   if (requestBody.value !== undefined) {
     request.body = requestBody.value;
@@ -239,16 +239,16 @@ const dispatchDefinition = async (
   return toStructuredContent(definition, result);
 };
 
-export const createForgeToolHandlers = (
-  options: ForgeMcpToolOptions,
-): ReadonlyMap<string, ForgeMcpToolHandler> => {
+export const createAppToolHandlers = (
+  options: AppMcpToolOptions,
+): ReadonlyMap<string, AppMcpToolHandler> => {
   const runtime: ToolRuntime = {
     baseUrl: normalizeBaseUrl(options.baseUrl),
     token: options.token ?? "",
     fetch: options.fetch ?? defaultFetch,
   };
   const definitions = options.tools ?? projectMcpTools(Api);
-  const handlers = new Map<string, ForgeMcpToolHandler>();
+  const handlers = new Map<string, AppMcpToolHandler>();
   for (const definition of definitions) {
     handlers.set(definition.name, {
       definition,

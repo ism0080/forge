@@ -311,6 +311,9 @@ importers:
         specifier: ^1.0.0
         version: 1.5.0
     devDependencies:
+      '@app/core':
+        specifier: workspace:*
+        version: link:../../packages/core
       '@app/oxlint-plugin':
         specifier: workspace:*
         version: link:../../packages/oxlint-plugin

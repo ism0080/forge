@@ -15,7 +15,6 @@ skills/
 
 # Repo tooling and docs not needed to build the server image
 scripts/
-nginx/
 *.md
 docker-compose.yml
 Dockerfile

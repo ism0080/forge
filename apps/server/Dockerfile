@@ -4,8 +4,8 @@ WORKDIR /app
 RUN npm install -g --ignore-scripts=false --no-fund --no-audit @nubjs/nub@0.9.0
 
 # Every workspace manifest must be present for the frozen-lockfile install to
-# validate; only the server's dependency graph is actually linked (and, for
-# prod-deps, only its production graph).
+# validate; the deps stage links both the @app/server and @app/web dependency
+# graphs (and, for prod-deps, only @app/server's production graph).
 FROM base AS deps
 
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
@@ -20,7 +20,7 @@ COPY packages/mcp/package.json packages/mcp/package.json
 COPY packages/sdk/package.json packages/sdk/package.json
 COPY packages/oxlint-plugin/package.json packages/oxlint-plugin/package.json
 
-RUN nub install --frozen-lockfile --filter @app/server... --include-workspace-root
+RUN nub install --frozen-lockfile --filter @app/server... --filter @app/web... --include-workspace-root
 
 FROM deps AS build
 
@@ -30,12 +30,16 @@ COPY tsconfig.base.json tsconfig.json ./
 COPY packages/core packages/core
 COPY packages/db packages/db
 COPY packages/runtime packages/runtime
+COPY packages/sdk packages/sdk
 COPY apps/server apps/server
+COPY apps/web apps/web
 
 RUN nub run --filter @app/core build
+RUN nub run --filter @app/sdk build
 RUN nub run --filter @app/db build
 RUN nub run --filter @app/runtime build
 RUN nub run --filter @app/server build
+RUN nub run --filter @app/web build
 
 # Runtime only needs the emitted JS. Type declarations, declaration/source maps
 # and incremental build info are compile-time artifacts we can drop.
@@ -93,6 +97,10 @@ COPY --from=build /app/packages/db/dist ./packages/db/dist
 COPY --from=build /app/packages/db/migrations ./packages/db/migrations
 COPY --from=build /app/packages/runtime/dist ./packages/runtime/dist
 COPY --from=build /app/apps/server/dist ./apps/server/dist
+COPY --from=build /app/apps/web/dist ./apps/web/dist
+
+# Serve the built PWA at `/` alongside the API at `/api/*` and `/health`.
+ENV STATIC_DIR=/app/apps/web/dist
 
 # Environment schema resolved by `varlock/auto-load` at boot (loadPath "../../")
 COPY .env.schema ./.env.schema

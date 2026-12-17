@@ -1,6 +1,6 @@
 # Commit gate
 
-`lefthook.yml` runs the Forge pre-commit checks in parallel through Lefthook:
+`lefthook.yml` runs the pre-commit checks in parallel through Lefthook:
 
 - `lint` — `pnpm lint`
 - `typecheck` — `pnpm typecheck`

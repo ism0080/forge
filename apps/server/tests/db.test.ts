@@ -39,7 +39,7 @@ describe("SqliteNotesRepository", () => {
         const second = yield* repository.create({ title: "Second" });
         expect(second.body).toBe("");
 
-        const listed = yield* repository.list();
+        const listed = yield* repository.list;
         expect(listed).toHaveLength(2);
         expect(new Set(listed.map((note) => note.id))).toEqual(new Set([created.id, second.id]));
 

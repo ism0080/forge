@@ -5,7 +5,13 @@ API.
 
 ## Development
 
-Run the API server and the web app together:
+Run the API server and the web app together from the repo root:
+
+```bash
+pnpm dev
+```
+
+Or run them separately:
 
 ```bash
 pnpm dev:api

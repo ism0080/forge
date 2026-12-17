@@ -1,74 +1,131 @@
 # Agent guide
 
-Conventions for working in this project. Read before making changes.
+Playbook for working in and extending this single-app template. Read before
+making changes. An AI agent pointed at this repo with "make me X" should follow
+the **Building a new app from this template** checklist below.
 
 ## Stack
 
-- Vite + TypeScript (strict)
-- Tailwind CSS v4
-- pnpm for dependencies
+- Vite + TypeScript (strict), Tailwind CSS v4, pnpm for dependencies
+- React 19, TanStack Query and TanStack Router, shadcn/ui on Base UI, and
+  vite-plugin-pwa in the `apps/web` reference app
+- Effect 4 for the shared HTTP contract, runtime, SDK, CLI, and MCP server
 - oxlint for linting, oxfmt for formatting, tsc for typechecking
-- Deployed with the Forge CLI — `forge.json` at the project root
-
-The PWA reference app (`apps/web`) adds React 19, TanStack Query and TanStack
-Router, shadcn/ui components on Base UI, and vite-plugin-pwa.
+- One Node server and one Cloudflare Worker adapter over the same contract
+- Local Docker deploy (single container serving the PWA + API) or Cloudflare
+  deploy through Alchemy
 
 ## Package boundaries
 
 Dependencies flow one direction; nothing imports "up":
 
-- `packages/core` — schemas, the `HttpApi` contract
-  (`@app/core/api`), and the MCP/CLI capability projections.
-  Depends on `effect` only.
-- `packages/runtime` — ports and `HttpApiBuilder` handlers over the contract;
-  serves `/openapi.json`. Adapters build on this.
-- `packages/sdk`, `packages/mcp` — consume `core` only; the SDK and MCP never
-  depend on `runtime` or the apps.
-- `packages/cli` — composes `core`, `sdk`, and `mcp`; never imports `runtime`
-  or the apps.
-- `packages/oxlint-plugin` — standalone; no workspace dependencies.
-- `apps/server` (Node) and `apps/cloud` (Cloudflare/Alchemy) — the two
-  adapters over `core` + `runtime`; both must implement the same ports.
-- `apps/web` — living reference consumer; uses only the SDK.
+- `packages/core` — `APP_CONFIG` (`src/app-config.ts`, re-exported from the
+  package root), schemas and tagged errors, the `HttpApi` contract
+  (`@app/core/api`), and the MCP/CLI capability projections
+  (`@app/core/capabilities`). Depends on `effect` only.
+- `packages/db` — Drizzle SQLite schema (`src/schema.ts`) and generated
+  migrations (`migrations/`), shared by the Node and Cloudflare adapters.
+- `packages/runtime` — runtime-agnostic ports and `HttpApiBuilder` handlers over
+  the contract; serves `/openapi.json`; middleware and static asset helpers.
+  Adapters build on this.
+- `packages/sdk` — client surface (`createClient`) and typed `AppApiError`
+  mapping; consumes `core` only.
+- `packages/mcp` — stdio MCP server and tool handlers projected from `core`;
+  consumes `core` only and never depends on `runtime` or the apps.
+- `packages/cli` — the `app` CLI; composes `core`, `sdk`, and `mcp`; projects
+  every `Api` endpoint dynamically into subcommands; also has built-in `mcp`
+  and `cloud` subcommands. Never imports `runtime` or the apps.
+- `packages/oxlint-plugin` — standalone oxlint plugin; no workspace dependencies.
+- `apps/server` — Node adapter (`NodeHttpServer`) with `node:sqlite` databases,
+  local/S3 storage, mail, cache, rate limiting, and static PWA serving; should
+  implement every runtime port.
+- `apps/cloud` — Cloudflare adapter: an Alchemy 2 stack with Worker, D1, and R2
+  wired to `@app/runtime` and `@app/db`; must implement the same ports as
+  `apps/server`.
+- `apps/web` — living PWA reference consumer; uses only `@app/sdk` and local UI
+  components.
 
-## How a capability change flows
+Because the CLI and MCP server project from `@app/core/api`, adding a domain
+endpoint to the contract automatically exposes it as a CLI command and an MCP
+tool. Do not hand-wire per-endpoint CLI or MCP commands.
 
-Adding or changing an endpoint follows the contract outward:
+## Building a new app from this template
 
-1. `packages/core` — contract: schemas, tagged errors, the `HttpApi` endpoint,
-   and the MCP/CLI projection.
-2. `packages/runtime` — handler logic and any new service port.
-3. `apps/server` — Node cartridge implementation (SQLite, filesystem).
-4. `apps/cloud` — Cloudflare parity implementation (D1, R2).
-5. `packages/sdk` — client surface and typed `ForgeApiError` mapping.
-6. `packages/mcp` — tool projection, when the capability is agent-exposed.
-7. `packages/cli` — command surface, when it is human-exposed.
-8. Tests in every touched package; update `README.md` and `skills/forge/`
-   for user-facing changes.
+Follow this checklist in order. Keep every layer in sync; a contract change
+that skips an adapter breaks parity between local Node and Cloudflare.
 
-A contract change that skips an adapter breaks parity between local and cloud.
-Not every change touches every layer — a handler fix may stop at step 2 — but
-contract changes never do.
+1. **Brand and config (`APP_CONFIG`)** — edit
+   `packages/core/src/app-config.ts` (`name`, `slug`, `description`,
+   `themeColor`, and `cloud.stack` / `cloud.workerName` /
+   `cloud.databaseName` / `cloud.bucketName`). `APP_CONFIG` feeds the OpenAPI
+   title, MCP server name, CLI name and description, Vite PWA manifest, and
+   Cloudflare stack defaults. Optionally update `apps/web/index.html` title.
+2. **Data model (`@app/db`)** — define Drizzle SQLite tables in
+   `packages/db/src/schema.ts`, then run `pnpm db:generate` to emit ordered SQL
+   migrations into `packages/db/migrations/`. Both adapters apply these
+   migrations (SQLite on `node:sqlite`, D1 in the Worker).
+3. **Contract (`@app/core`)** — add Effect schemas, tagged errors with
+   `httpApiStatus`, and an `HttpApiGroup` in `packages/core/src/groups/` with
+   OpenAPI summary/description annotations for each endpoint. Register the group
+   in `packages/core/src/api.ts`.
+4. **Runtime and adapters** — add a service port (`Context.Service`) under
+   `packages/runtime/src/services/` and an `HttpApiBuilder` handler under
+   `packages/runtime/src/handlers/`, registered in
+   `packages/runtime/src/handlers.ts`. Implement the port in `apps/server`
+   (SQLite/`node:sqlite` via `@app/db` SQL) and `apps/cloud` (D1 parity), and
+   wire the layers in `apps/server/src/main.ts` and
+   `apps/cloud/src/worker.ts`. Update `packages/sdk` with typed client methods
+   and `AppApiError` mapping.
+5. **UI (`apps/web`)** — build routes/screens in `apps/web/src/routes/` using
+   `createClient` from `@app/sdk` (provided through router context) with
+   TanStack Query and TanStack Router. Reuse `src/components/ui/` shadcn
+   components, merge classes with `cn()`, and use Tailwind tokens. **No manual
+   CLI or MCP updates are needed**: every new `Api` endpoint automatically
+   becomes `app <group> <endpoint>` (with `--base-url`, `--token`, `--params`,
+   `--query`, `--payload`, and one `--<pathParam>` flag per path parameter) and
+   an MCP tool.
+6. **Tests and verification** — add tests in every touched package (core SDK
+   and runtime tests, both adapter tests for contract changes, CLI projection
+   tests). Run:
+   - `pnpm exec oxfmt`
+   - `pnpm exec oxfmt --check`
+   - `pnpm lint`
+   - `pnpm typecheck`
+   - `pnpm test`
+   - `pnpm build`
+   - `pnpm effect:canary`
+   - `pnpm env:check`
 
 ## Commands
 
-- `pnpm dev` — start the Vite dev server
-- `pnpm build` — production build
+- `pnpm dev` — run the API and Vite web app together
+- `pnpm dev:api` — run only the API server through `varlock run`
+- `pnpm db:generate` — generate SQL migrations from the Drizzle schema
+- `pnpm build` — production build across the workspace
 - `pnpm lint` — oxlint (uses `oxlint.config.ts`)
-- `pnpm format` — oxfmt
-- `pnpm typecheck` — TypeScript check
-- `pnpm env:check` — validate `/env.schema` with varlock
-
-Run `pnpm lint`, `pnpm typecheck`, and `pnpm env:check` before finishing a change.
+- `pnpm format` / `pnpm exec oxfmt --check` — format / format check
+- `pnpm typecheck` — TypeScript check (zero Effect diagnostics allowed)
+- `pnpm test` — Vitest suite
+- `pnpm effect:canary` — verify Effect language-service diagnostics still fire
+- `pnpm env:check` — validate `.env.schema` with varlock
+- `pnpm deploy:cloud` — build web + CLI and deploy the Cloudflare stack
+- `pnpm cloud:plan` / `pnpm cloud:destroy` — plan or destroy the Cloudflare stack
+- `docker compose up --build` — build and run the single PWA + API container
 
 ## Conventions
 
 - Strict TypeScript only. No `any`; avoid implicit `unknown` parameters or returns.
-- Import with the `@/` alias, which maps to `src/`.
+- Import workspace code through the package entrypoints (`@app/core`,
+  `@app/core/api`, `@app/core/capabilities`, `@app/db`, `@app/runtime`,
+  `@app/sdk`, `@app/mcp`) and use relative `.js` specifiers inside a package.
+- In `apps/web`, import with the `@/` alias, which maps to `src/`.
 - UI components live in `src/components/ui/` and are owned by this project
   (shadcn-style copy-in). Edit them in place; do not add wrapper components.
 - Merge classes with `cn()` from `@/lib/utils`.
-- Dark mode is driven by `prefers-color-scheme` via CSS variables in `src/globals.css`.
+- Dark mode is driven by `prefers-color-scheme` via CSS variables in
+  `src/globals.css`.
+- Ports whose operation takes no inputs should expose `readonly list:
+  Effect.Effect<...>` rather than a zero-argument function returning an Effect.
 
 ## Environment
 
@@ -76,16 +133,29 @@ Environment variables are declared in the root `.env.schema` and resolved with
 [varlock](https://varlock.dev). The schema is the single source of truth — keep
 it accurate and never put secret values in it. Local overrides go in `.env.local`
 (git-ignored); process env vars always win. The server imports
-`varlock/auto-load`, so env is validated and injected at boot.
+`varlock/auto-load`, so env is validated and injected at boot. `pnpm dev` and
+the Docker image layer in `.env.local` when present; the schema stays the single
+source of truth.
+
+## Auth
+
+`API_TOKEN` is optional. When set, `/api/*` requires
+`Authorization: Bearer <token>`; `/health`, `/openapi.json`, and static PWA
+assets stay open. CLI and MCP accept `--token` or fall back to `API_TOKEN`; the
+SDK accepts `token`. Leave `API_TOKEN` unset for local development.
 
 ## Lint rules
 
-`oxlint.config.ts` registers the `forge` plugin (`@app/oxlint-plugin`)
-and enables its profiles:
+`oxlint.config.ts` registers the `forge` plugin (`@app/oxlint-plugin`) and
+enables its profiles:
 
 - `core` — TypeScript anti-slop rules: no `array.filter().map()` chains, no
   object or `unknown` parameters/returns, no unsafe dictionary types, no silent
   type assertions (a safety comment is required), and more.
+- `effect` — Effect rules for runtime, server, cloud, core, SDK, MCP, and CLI
+  code (for example, no direct `fetch`, no global `JSON`, no `try/catch`).
+- `architecture` — keeps shared packages free of `node:*` runtime imports and
+  server/cloud imports.
 - `react` (PWA template) — `forge/no-fixed-height-on-content`: content-bearing
   elements must size themselves from line-height and padding. Use `min-h-*` or
   the approved control heights (`h-6 h-8 h-9 h-10`, `size-3 size-4 size-6

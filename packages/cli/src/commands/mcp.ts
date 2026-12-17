@@ -1,5 +1,5 @@
-import { startForgeMcpStdioServer } from "@app/mcp";
-import type { ForgeMcpServerOptions } from "@app/mcp";
+import { startAppMcpStdioServer } from "@app/mcp";
+import type { AppMcpServerOptions } from "@app/mcp";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Command from "effect/cli/Command";
@@ -15,12 +15,12 @@ export const mcpCommand = Command.make(
   Effect.fn(function* ({ baseUrl, token }) {
     const resolvedBaseUrl = yield* resolveApiBaseUrl(baseUrl);
     const resolvedToken = yield* resolveApiToken(token);
-    const options: ForgeMcpServerOptions = Option.match(resolvedToken, {
+    const options: AppMcpServerOptions = Option.match(resolvedToken, {
       onNone: () => ({ baseUrl: resolvedBaseUrl }),
       onSome: (value) => ({ baseUrl: resolvedBaseUrl, token: value }),
     });
     yield* Effect.tryPromise({
-      try: () => startForgeMcpStdioServer(options),
+      try: () => startAppMcpStdioServer(options),
       catch: cliError("Unable to start app MCP server"),
     });
   }),

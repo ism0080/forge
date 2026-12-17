@@ -3,7 +3,7 @@ import { DbOperationError, NoteId, NoteNotFoundError } from "@app/core";
 import { Clock, Context, Effect, Random } from "effect";
 
 export interface NotesRepositoryApi {
-  readonly list: () => Effect.Effect<ReadonlyArray<Note>, DbOperationError>;
+  readonly list: Effect.Effect<ReadonlyArray<Note>, DbOperationError>;
   readonly get: (id: NoteId) => Effect.Effect<Note, NoteNotFoundError | DbOperationError>;
   readonly create: (input: CreateNoteInput) => Effect.Effect<Note, DbOperationError>;
   readonly update: (

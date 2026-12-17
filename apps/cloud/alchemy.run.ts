@@ -1,3 +1,3 @@
-import { ForgeStack } from "./src/stack.js";
+import { AppStack } from "./src/stack.js";
 
-export default ForgeStack();
+export default AppStack();

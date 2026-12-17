@@ -23,6 +23,7 @@
     "tw-animate-css": "^1.0.0"
   },
   "devDependencies": {
+    "@app/core": "workspace:*",
     "@app/oxlint-plugin": "workspace:*",
     "@tailwindcss/vite": "^4.0.0",
     "@tanstack/router-cli": "^1.0.0",

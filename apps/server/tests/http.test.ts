@@ -77,7 +77,7 @@ describe("HTTP contract", () => {
       const response = await handler(new Request("http://app.test/openapi.json"));
       expect(response.status).toBe(200);
       const text = await response.text();
-      expect(text).toContain("App HttpApi");
+      expect(text).toContain("App Template");
       expect(text).toContain("/api/notes");
     }));
 

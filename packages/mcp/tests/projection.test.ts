@@ -7,8 +7,8 @@ import type { McpToolDefinition } from "@app/core/capabilities";
 import { Schema } from "effect";
 import type { Mutable } from "effect/Types";
 import { HttpApi, HttpApiEndpoint, HttpApiGroup } from "effect/http-api";
-import { createForgeMcpServer } from "../src/index.js";
-import type { ForgeMcpServerOptions } from "../src/index.js";
+import { createAppMcpServer } from "../src/index.js";
+import type { AppMcpServerOptions } from "../src/index.js";
 
 const fetchMock = vi.fn();
 
@@ -23,7 +23,7 @@ interface ConnectOptions {
 }
 
 const connectClient = async ({ token, tools }: ConnectOptions = {}) => {
-  const serverOptions: Mutable<ForgeMcpServerOptions> = {
+  const serverOptions: Mutable<AppMcpServerOptions> = {
     baseUrl: "https://app.test",
   };
   if (token !== undefined) {
@@ -32,7 +32,7 @@ const connectClient = async ({ token, tools }: ConnectOptions = {}) => {
   if (tools !== undefined) {
     serverOptions.tools = tools;
   }
-  const server = createForgeMcpServer(serverOptions);
+  const server = createAppMcpServer(serverOptions);
   const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
   const client = new Client({ name: "test-client", version: "1.0.0" });
   await Promise.all([client.connect(clientTransport), server.connect(serverTransport)]);

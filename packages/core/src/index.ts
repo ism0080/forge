@@ -1,5 +1,8 @@
 import { Schema } from "effect";
 
+export { APP_CONFIG } from "./app-config.js";
+export type { AppConfig } from "./app-config.js";
+
 export const NoteId = Schema.String.pipe(Schema.brand("NoteId"));
 export type NoteId = Schema.Schema.Type<typeof NoteId>;
 

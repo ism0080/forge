@@ -3,7 +3,7 @@
   "version": "0.3.7",
   "private": true,
   "bin": {
-    "forge": "dist/index.js"
+    "app": "dist/index.js"
   },
   "type": "module",
   "main": "dist/index.js",
