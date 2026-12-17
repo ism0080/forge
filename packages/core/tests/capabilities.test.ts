@@ -83,12 +83,14 @@ describe("capability projection", () => {
     }
   });
 
-  it("marks endpoints with payloads and no-content outputs", () => {
+  it("marks endpoints with payloads", () => {
     const commands = projectCliMetadata(Api);
-    const create = commands.find((command) => command.name === "webhook.forward");
-    const events = commands.find((command) => command.name === "db.events.get");
+    const create = commands.find((command) => command.name === "notes.create");
+    const list = commands.find((command) => command.name === "notes.list");
+    const update = commands.find((command) => command.name === "notes.update");
 
     expect(create?.hasPayload).toBe(true);
-    expect(events?.hasPayload).toBe(false);
+    expect(update?.hasPayload).toBe(true);
+    expect(list?.hasPayload).toBe(false);
   });
 });

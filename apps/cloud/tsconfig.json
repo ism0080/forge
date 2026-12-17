@@ -8,5 +8,9 @@
     "types": ["node", "@cloudflare/workers-types"]
   },
   "include": ["src"],
-  "references": [{ "path": "../../packages/core" }, { "path": "../../packages/runtime" }]
+  "references": [
+    { "path": "../../packages/core" },
+    { "path": "../../packages/db" },
+    { "path": "../../packages/runtime" }
+  ]
 }

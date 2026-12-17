@@ -12,6 +12,7 @@ export interface ForgeCloudConfig {
   readonly databaseName?: string;
   readonly migrations?: string;
   readonly assetsDirectory?: string;
+  readonly apiToken?: string;
   readonly forceDestroy?: boolean;
 }
 
@@ -31,7 +32,11 @@ const relativeToCwd = (url: URL): string => {
 const defaultWorkerMain = (): string =>
   relativeToCwd(new URL(`./worker.${moduleExtension(import.meta.url)}`, import.meta.url));
 
-const defaultMigrations = (): string => relativeToCwd(new URL("../migrations", import.meta.url));
+const defaultMigrations = (): string =>
+  relativeToCwd(new URL("../../../packages/db/migrations", import.meta.url));
+
+const defaultAssetsDirectory = (): string =>
+  relativeToCwd(new URL("../../web/dist", import.meta.url));
 
 const resolveConfig = (config: ForgeCloudConfig) => {
   const stackName = config.stack ?? DEFAULT_STACK_NAME;
@@ -39,9 +44,21 @@ const resolveConfig = (config: ForgeCloudConfig) => {
   const databaseName = config.databaseName ?? DEFAULT_DATABASE_NAME;
   const workerName = config.workerName ?? DEFAULT_WORKER_NAME;
   const migrations = config.migrations ?? defaultMigrations();
+  const assetsDirectory = config.assetsDirectory ?? defaultAssetsDirectory();
+  const apiToken = config.apiToken ?? process.env.API_TOKEN;
   const forceDestroy = config.forceDestroy ?? false;
   const workerMain = defaultWorkerMain();
-  return { stackName, bucketName, databaseName, workerName, migrations, forceDestroy, workerMain };
+  return {
+    stackName,
+    bucketName,
+    databaseName,
+    workerName,
+    migrations,
+    assetsDirectory,
+    apiToken,
+    forceDestroy,
+    workerMain,
+  };
 };
 
 export const ForgeStack = (config: ForgeCloudConfig = {}) => {
@@ -64,14 +81,16 @@ export const ForgeStack = (config: ForgeCloudConfig = {}) => {
         migrations: resolved.migrations,
       });
 
+      const workerEnv =
+        resolved.apiToken === undefined
+          ? { DB: database }
+          : { DB: database, API_TOKEN: resolved.apiToken };
+
       const worker = yield* Cloudflare.Worker("forge-server", {
         name: resolved.workerName,
         main: resolved.workerMain,
-        env: {
-          ASSETS: bucket,
-          DB: database,
-        },
-        crons: ["* * * * *"],
+        assets: resolved.assetsDirectory,
+        env: workerEnv,
       });
 
       return {

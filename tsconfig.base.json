@@ -6,6 +6,7 @@
       "@app/core": ["./packages/core/src/index.ts"],
       "@app/core/api": ["./packages/core/src/api.ts"],
       "@app/core/capabilities": ["./packages/core/src/capabilities.ts"],
+      "@app/db": ["./packages/db/src/index.ts"],
       "@app/runtime": ["./packages/runtime/src/index.ts"],
       "@app/cloud": ["./apps/cloud/src/index.ts"],
       "@app/mcp": ["./packages/mcp/src/index.ts"],

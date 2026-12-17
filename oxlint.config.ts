@@ -28,6 +28,7 @@ export default defineConfig({
     {
       files: [
         "packages/core/**/*.ts",
+        "packages/db/**/*.ts",
         "packages/runtime/**/*.ts",
         "packages/cli/**/*.ts",
         "packages/sdk/**/*.ts",
@@ -38,7 +39,12 @@ export default defineConfig({
       rules: profiles.effect,
     },
     {
-      files: ["packages/core/**/*.ts", "packages/runtime/**/*.ts", "packages/sdk/**/*.ts"],
+      files: [
+        "packages/core/**/*.ts",
+        "packages/db/**/*.ts",
+        "packages/runtime/**/*.ts",
+        "packages/sdk/**/*.ts",
+      ],
       rules: profiles.architecture,
     },
     {

@@ -13,6 +13,7 @@ COPY apps/server/package.json apps/server/package.json
 COPY apps/cloud/package.json apps/cloud/package.json
 COPY apps/web/package.json apps/web/package.json
 COPY packages/core/package.json packages/core/package.json
+COPY packages/db/package.json packages/db/package.json
 COPY packages/runtime/package.json packages/runtime/package.json
 COPY packages/cli/package.json packages/cli/package.json
 COPY packages/mcp/package.json packages/mcp/package.json
@@ -27,16 +28,18 @@ FROM deps AS build
 # resolve their `extends` targets before the dependencies exist.
 COPY tsconfig.base.json tsconfig.json ./
 COPY packages/core packages/core
+COPY packages/db packages/db
 COPY packages/runtime packages/runtime
 COPY apps/server apps/server
 
 RUN nub run --filter @app/core build
+RUN nub run --filter @app/db build
 RUN nub run --filter @app/runtime build
 RUN nub run --filter @app/server build
 
 # Runtime only needs the emitted JS. Type declarations, declaration/source maps
 # and incremental build info are compile-time artifacts we can drop.
-RUN find packages/core/dist packages/runtime/dist apps/server/dist -type f \
+RUN find packages/core/dist packages/db/dist packages/runtime/dist apps/server/dist -type f \
       \( -name '*.d.ts' -o -name '*.d.ts.map' -o -name '*.js.map' -o -name '*.tsbuildinfo' \) \
       -delete
 
@@ -47,6 +50,7 @@ COPY apps/server/package.json apps/server/package.json
 COPY apps/cloud/package.json apps/cloud/package.json
 COPY apps/web/package.json apps/web/package.json
 COPY packages/core/package.json packages/core/package.json
+COPY packages/db/package.json packages/db/package.json
 COPY packages/runtime/package.json packages/runtime/package.json
 COPY packages/cli/package.json packages/cli/package.json
 COPY packages/mcp/package.json packages/mcp/package.json
@@ -71,11 +75,13 @@ COPY --from=prod-deps /app/node_modules ./node_modules
 COPY --from=prod-deps /app/package.json ./package.json
 COPY --from=prod-deps /app/pnpm-workspace.yaml ./pnpm-workspace.yaml
 COPY --from=prod-deps /app/packages/core/package.json ./packages/core/package.json
+COPY --from=prod-deps /app/packages/db/package.json ./packages/db/package.json
 COPY --from=prod-deps /app/packages/runtime/package.json ./packages/runtime/package.json
 COPY --from=prod-deps /app/apps/server/package.json ./apps/server/package.json
 
 COPY --from=prod-deps /app/apps/server/node_modules ./apps/server/node_modules
 COPY --from=prod-deps /app/packages/runtime/node_modules ./packages/runtime/node_modules
+COPY --from=prod-deps /app/packages/db/node_modules ./packages/db/node_modules
 COPY --from=prod-deps /app/packages/core/node_modules ./packages/core/node_modules
 
 # nub links node_modules into a per-user virtual store using absolute paths;
@@ -83,6 +89,8 @@ COPY --from=prod-deps /app/packages/core/node_modules ./packages/core/node_modul
 COPY --from=prod-deps /home/node/.cache/nub/pm/store /home/node/.cache/nub/pm/store
 
 COPY --from=build /app/packages/core/dist ./packages/core/dist
+COPY --from=build /app/packages/db/dist ./packages/db/dist
+COPY --from=build /app/packages/db/migrations ./packages/db/migrations
 COPY --from=build /app/packages/runtime/dist ./packages/runtime/dist
 COPY --from=build /app/apps/server/dist ./apps/server/dist
 
@@ -92,7 +100,7 @@ COPY .env.schema ./.env.schema
 # `varlock/auto-load` shells out to the CLI, so keep its package-local bin on PATH
 ENV PATH="/app/apps/server/node_modules/.bin:${PATH}"
 
-# Writable root for STORAGE_ROOT/DATABASE_ROOT (./data). Creating it here with
+# Writable root for STORAGE_ROOT/DATABASE_PATH (./data). Creating it here with
 # the right ownership lets a fresh named volume inherit it from the image.
 RUN mkdir -p /app/data && chown -R node:node /app/data
 

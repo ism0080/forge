@@ -1,45 +1,28 @@
-import { Config, Context, Effect, Layer, Schema } from "effect";
+import { Config, Option, Redacted, Schema } from "effect";
+import { authTokenOption } from "../middleware/auth.js";
 
 const PortSchema = Schema.NumberFromString.pipe(
   Schema.check(Schema.isInt()),
   Schema.check(Schema.isBetween({ minimum: 1, maximum: 65535 })),
 );
 
-export const serverConfig = Config.all({
-  port: Config.schema(PortSchema, "PORT").pipe(Config.withDefault(8787)),
-  host: Config.String("HOST").pipe(Config.withDefault("0.0.0.0")),
-});
+const nonEmptyOption = (value: string): Option.Option<string> => {
+  const trimmed = value.trim();
+  return trimmed.length === 0 ? Option.none() : Option.some(trimmed);
+};
 
-export const DEFAULT_UPLOAD_MAX_BYTES = 10_000_000;
-
-export class AppConfigService extends Context.Service<
-  AppConfigService,
-  {
-    readonly siteBucket: string;
-    readonly uploadMaxBytes: number;
-  }
->()("forge/AppConfigService") {
-  static readonly layer = Layer.effect(
-    AppConfigService,
-    Effect.gen(function* () {
-      const siteBucket = yield* Config.String("SITE_BUCKET").pipe(
-        Config.withDefault("forge-sites"),
-      );
-      const uploadMaxBytes = yield* Config.Number("UPLOAD_MAX_BYTES").pipe(
-        Config.withDefault(DEFAULT_UPLOAD_MAX_BYTES),
-      );
-
-      return {
-        siteBucket,
-        uploadMaxBytes,
-      };
-    }),
-  );
-
-  static readonly testLayer = Layer.succeed(AppConfigService, {
-    siteBucket: "forge-sites-test",
-    uploadMaxBytes: DEFAULT_UPLOAD_MAX_BYTES,
-  });
+export interface ServerConfig {
+  readonly port: number;
+  readonly host: string;
+  readonly databasePath: string;
+  readonly staticDir: Option.Option<string>;
+  readonly apiToken: Option.Option<Redacted.Redacted<string>>;
 }
 
-export const AppConfigLayer = AppConfigService.layer;
+export const serverConfig: Config.Config<ServerConfig> = Config.all({
+  port: Config.schema(PortSchema, "PORT").pipe(Config.withDefault(8787)),
+  host: Config.String("HOST").pipe(Config.withDefault("0.0.0.0")),
+  databasePath: Config.String("DATABASE_PATH").pipe(Config.withDefault("./data/app.db")),
+  staticDir: Config.String("STATIC_DIR").pipe(Config.withDefault(""), Config.map(nonEmptyOption)),
+  apiToken: Config.String("API_TOKEN").pipe(Config.withDefault(""), Config.map(authTokenOption)),
+});

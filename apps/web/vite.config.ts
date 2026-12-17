@@ -6,9 +6,16 @@ import { TanStackRouterVite } from "@tanstack/router-plugin/vite";
 import { VitePWA } from "vite-plugin-pwa";
 
 export default defineConfig({
+  base: "/",
   resolve: {
     alias: {
       "@": fileURLToPath(new URL("./src", import.meta.url)),
+    },
+  },
+  server: {
+    proxy: {
+      "/api": "http://localhost:8787",
+      "/health": "http://localhost:8787",
     },
   },
   plugins: [
@@ -18,8 +25,8 @@ export default defineConfig({
     VitePWA({
       registerType: "autoUpdate",
       manifest: {
-        name: "Forge Web",
-        short_name: "Forge Web",
+        name: "App Web",
+        short_name: "App Web",
         theme_color: "#0f172a",
         background_color: "#0f172a",
         display: "standalone",

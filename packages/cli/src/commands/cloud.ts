@@ -4,7 +4,7 @@ import * as Command from "effect/cli/Command";
 import * as Flag from "effect/cli/Flag";
 import * as ChildProcess from "effect/process/ChildProcess";
 import { ChildProcessSpawner } from "effect/process/ChildProcessSpawner";
-import { cliError, readForgeConfigOptional } from "../config.js";
+import { cliError } from "../config.js";
 
 const cwd = process.cwd();
 const DEFAULT_STACK = "./alchemy.run.ts";
@@ -19,18 +19,6 @@ const stageFlag = Flag.String("stage").pipe(
   Flag.withDescription("Alchemy stage to target"),
   Flag.optional,
 );
-
-const readCloudDefaults = () =>
-  Effect.gen(function* () {
-    const configOption = yield* readForgeConfigOptional(cwd);
-    return Option.match(configOption, {
-      onNone: () => ({ stack: undefined, stage: undefined }),
-      onSome: (config) => ({
-        stack: config.cloud?.stack,
-        stage: config.cloud?.stage,
-      }),
-    });
-  });
 
 const runAlchemy = (
   subcommand: "plan" | "deploy" | "destroy" | "dev",
@@ -68,9 +56,8 @@ const makeCloudCommand = (subcommand: "plan" | "deploy" | "destroy" | "dev", des
       stage: stageFlag,
     },
     Effect.fn(function* ({ stack, stage }) {
-      const defaults = yield* readCloudDefaults();
-      const resolvedStack = Option.getOrUndefined(stack) ?? defaults.stack ?? DEFAULT_STACK;
-      const resolvedStage = Option.getOrUndefined(stage) ?? defaults.stage;
+      const resolvedStack = Option.getOrUndefined(stack) ?? DEFAULT_STACK;
+      const resolvedStage = Option.getOrUndefined(stage);
       yield* runAlchemy(subcommand, resolvedStack, resolvedStage);
     }),
   ).pipe(Command.withDescription(description));

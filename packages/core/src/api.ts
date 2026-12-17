@@ -1,20 +1,8 @@
 import { HttpApi, OpenApi } from "effect/http-api";
-import { DbGroup } from "./groups/db.js";
 import { HealthGroup } from "./groups/health.js";
-import { JobsGroup } from "./groups/jobs.js";
-import { PluginsGroup } from "./groups/plugins.js";
-import { SchemaGroup } from "./groups/schema.js";
-import { SitesGroup } from "./groups/sites.js";
-import { UploadGroup } from "./groups/upload.js";
-import { WebhookGatewayGroup } from "./groups/webhook.js";
+import { NotesGroup } from "./groups/notes.js";
 
-export const Api = HttpApi.make("server")
+export const Api = HttpApi.make("app")
   .add(HealthGroup)
-  .add(WebhookGatewayGroup)
-  .add(DbGroup)
-  .add(SchemaGroup)
-  .add(JobsGroup)
-  .add(SitesGroup)
-  .add(UploadGroup)
-  .add(PluginsGroup)
-  .annotateMerge(OpenApi.annotations({ title: "Forge HttpApi", version: "0.0.1" }));
+  .add(NotesGroup)
+  .annotateMerge(OpenApi.annotations({ title: "App HttpApi", version: "0.0.1" }));

@@ -5,16 +5,13 @@ import * as Command from "effect/cli/Command";
 import * as Effect from "effect/Effect";
 import { readCliVersion } from "./config.js";
 import { cloudCommand } from "./commands/cloud.js";
-import { dbCommand } from "./commands/db.js";
-import { devCommand } from "./commands/dev.js";
-import { jobsCommand } from "./commands/jobs.js";
 import { mcpCommand } from "./commands/mcp.js";
 
 const CLI_VERSION = readCliVersion();
 
-const cli = Command.make("forge").pipe(
-  Command.withDescription("Forge CLI"),
-  Command.withSubcommands([dbCommand, jobsCommand, devCommand, cloudCommand, mcpCommand]),
+const cli = Command.make("app").pipe(
+  Command.withDescription("App CLI"),
+  Command.withSubcommands([cloudCommand, mcpCommand]),
 );
 
 Command.run(cli, { version: CLI_VERSION }).pipe(

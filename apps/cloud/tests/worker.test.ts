@@ -1,159 +1,48 @@
 /// <reference types="@cloudflare/workers-types" />
 
-import { readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { describe, expect, it } from "@effect/vitest";
-import { Effect, Layer, Predicate, Schema } from "effect";
-import {
-  DbCreateResponseSchema,
-  DbListResponseSchema,
-  JobListResponseSchema,
-  JobResponseSchema,
-  SiteId,
-} from "@app/core";
-import { DbEventsInMemoryLayer, SchemaMigrationError, SchemaService } from "@app/runtime";
-import * as dbCartridges from "../src/cartridges/db.js";
+import { Schema } from "effect";
+import { DeleteNoteResponseSchema, NoteResponseSchema, NotesListResponseSchema } from "@app/core";
+import { loadMigrations } from "@app/db";
 import type { ForgeWorkerEnv } from "../src/index.js";
-import worker, { handleFetch, handleScheduled } from "../src/worker.js";
+import worker, { handleFetch } from "../src/worker.js";
 
 interface AssetEntry {
   readonly body: string | Uint8Array;
   readonly contentType: string;
 }
 
-interface StoredObject {
-  readonly bytes: Uint8Array;
-  readonly contentType: string;
-}
-
-const encoder = new TextEncoder();
 const decoder = new TextDecoder();
-const migrationSql = readFileSync(new URL("../migrations/0001_init.sql", import.meta.url), "utf8");
 
-const toBytes = (body: string | Uint8Array): Uint8Array =>
-  body instanceof Uint8Array ? new Uint8Array(body) : encoder.encode(body);
+const toBodyText = (body: string | Uint8Array): string =>
+  body instanceof Uint8Array ? decoder.decode(body) : body;
 
-const makeR2Checksums = (): R2Checksums => ({
-  toJSON: () => ({}),
-});
-
-const makeR2Object = (key: string, stored: StoredObject): R2Object => ({
-  key,
-  version: "1",
-  size: stored.bytes.byteLength,
-  etag: "test-etag",
-  httpEtag: '"test-etag"',
-  checksums: makeR2Checksums(),
-  uploaded: new Date(0),
-  httpMetadata: { contentType: stored.contentType },
-  storageClass: "Standard",
-  writeHttpMetadata: (headers: Headers) => {
-    headers.set("content-type", stored.contentType);
-  },
-});
-
-const makeR2Body = (key: string, stored: StoredObject): R2ObjectBody => {
-  const bytes = stored.bytes;
-  const base = makeR2Object(key, stored);
-  const stream = new ReadableStream<Uint8Array>({
-    start(controller) {
-      controller.enqueue(bytes);
-      controller.close();
-    },
-  });
-  return {
-    ...base,
-    writeHttpMetadata: () => {},
-    body: stream,
-    bodyUsed: false,
-    arrayBuffer: async () => new Uint8Array(bytes).buffer,
-    bytes: async () => new Uint8Array(bytes),
-    text: async () => decoder.decode(bytes),
-    async json<T>(): Promise<T> {
-      throw new Error(`json() is not used in worker tests (${key})`);
-    },
-    blob: async () => new Blob([new Uint8Array(bytes)]),
-  };
-};
-
-const makeBucket = (initialEntries: Readonly<Record<string, AssetEntry>>): R2Bucket => {
-  const entries = new Map<string, StoredObject>();
+const makeAssetsFetcher = (initialEntries: Readonly<Record<string, AssetEntry>>): Fetcher => {
+  const entries = new Map<string, AssetEntry>();
   for (const [key, entry] of Object.entries(initialEntries)) {
-    entries.set(key, { bytes: toBytes(entry.body), contentType: entry.contentType });
+    entries.set(key, entry);
   }
 
-  const readPutBody = async (
-    value: ReadableStream | ArrayBuffer | ArrayBufferView | string | null | Blob,
-  ): Promise<Uint8Array> => {
-    if (value === null) {
-      return new Uint8Array();
-    }
-    if (Predicate.isString(value)) {
-      return encoder.encode(value);
-    }
-    if (value instanceof Uint8Array) {
-      return new Uint8Array(value);
-    }
-    if (value instanceof ArrayBuffer) {
-      return new Uint8Array(value);
-    }
-    if (ArrayBuffer.isView(value)) {
-      return new Uint8Array(value.buffer, value.byteOffset, value.byteLength);
-    }
-    if (value instanceof Blob) {
-      return new Uint8Array(await value.arrayBuffer());
-    }
-    throw new Error("Unsupported R2 put body in tests");
-  };
-
   return {
-    head: async (key: string) => {
-      const stored = entries.get(key);
-      return stored === undefined ? null : makeR2Object(key, stored);
-    },
-    get: async (key: string) => {
-      const stored = entries.get(key);
-      return stored === undefined ? null : makeR2Body(key, stored);
-    },
-    put: async (
-      key: string,
-      value: ReadableStream | ArrayBuffer | ArrayBufferView | string | null | Blob,
-      options?: R2PutOptions,
-    ) => {
-      const bytes = await readPutBody(value);
-      const httpMetadata = options?.httpMetadata;
-      const contentType =
-        httpMetadata instanceof Headers
-          ? (httpMetadata.get("content-type") ?? "application/octet-stream")
-          : (httpMetadata?.contentType ?? "application/octet-stream");
-      const stored = { bytes, contentType };
-      entries.set(key, stored);
-      return makeR2Object(key, stored);
-    },
-    createMultipartUpload: async () => {
-      throw new Error("createMultipartUpload() is not used in worker tests");
-    },
-    resumeMultipartUpload: () => {
-      throw new Error("resumeMultipartUpload() is not used in worker tests");
-    },
-    delete: async (keys: string | string[]) => {
-      if (Predicate.isString(keys)) {
-        entries.delete(keys);
-        return;
+    fetch: async (input: RequestInfo | URL, init?: RequestInit) => {
+      const request = input instanceof Request ? input : new Request(input, init);
+      const pathname = new URL(request.url).pathname;
+      const key = pathname.replace(/^\/+/u, "");
+      const entry = entries.get(key);
+      if (entry === undefined) {
+        return new Response("Not Found", {
+          status: 404,
+          headers: { "content-type": "text/plain; charset=utf-8" },
+        });
       }
-      for (const key of keys) {
-        entries.delete(key);
-      }
+      return new Response(request.method === "HEAD" ? null : toBodyText(entry.body), {
+        status: 200,
+        headers: { "content-type": entry.contentType },
+      });
     },
-    list: async (options?: R2ListOptions) => {
-      const prefix = options?.prefix ?? "";
-      const objects: R2Object[] = [];
-      for (const [key, stored] of entries) {
-        if (key.startsWith(prefix)) {
-          objects.push(makeR2Object(key, stored));
-        }
-      }
-      return { objects, delimitedPrefixes: [], truncated: false };
+    connect: () => {
+      throw new Error("connect() is not used in worker tests");
     },
   };
 };
@@ -179,7 +68,9 @@ const makeMeta = (changes: number, lastRowId: number): D1Result["meta"] => ({
 
 const makeDatabase = (): D1Database => {
   const sqlite = new DatabaseSync(":memory:");
-  sqlite.exec(migrationSql);
+  for (const migration of loadMigrations()) {
+    sqlite.exec(migration.sql);
+  }
 
   const makeStatement = (sql: string, bound: ReadonlyArray<SqlBindValue>): MockStatement => ({
     bind: (...values: ReadonlyArray<SqlBindValue>) => makeStatement(sql, values),
@@ -214,213 +105,198 @@ const makeDatabase = (): D1Database => {
   return database as D1Database;
 };
 
-const makeEnv = (entries: Readonly<Record<string, AssetEntry>> = {}): ForgeWorkerEnv => ({
-  ASSETS: makeBucket(entries),
-  DB: makeDatabase(),
-});
+const makeEnv = (
+  entries: Readonly<Record<string, AssetEntry>> = {},
+  apiToken?: string,
+): ForgeWorkerEnv => {
+  const baseEnv = {
+    ASSETS: makeAssetsFetcher(entries),
+    DB: makeDatabase(),
+  };
+  return apiToken === undefined ? baseEnv : { ...baseEnv, API_TOKEN: apiToken };
+};
 
 const encodeJson = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown));
 
-const jsonRequest = (url: string, method: string, body: Schema.Json): Request =>
+const jsonRequest = (
+  url: string,
+  method: string,
+  body: Schema.Json,
+  headers: Readonly<Record<string, string>> = {},
+): Request =>
   new Request(url, {
     method,
-    headers: { "content-type": "application/json" },
+    headers: { "content-type": "application/json", ...headers },
     body: encodeJson(body),
   });
 
-describe("Forge cloud worker", () => {
-  it("reports healthy on GET /health through the shared routes", async () => {
-    const response = await worker.fetch(new Request("https://forge.test/health"), makeEnv());
+describe("Cloud worker", () => {
+  it("reports healthy on GET /health", async () => {
+    const response = await worker.fetch(new Request("https://app.test/health"), makeEnv());
 
     expect(response.status).toBe(200);
     expect(response.headers.get("content-type")).toContain("application/json");
     expect(await response.text()).toBe('{"healthy":true}');
   });
 
-  it("serves static site assets from R2 under /s/:siteId/*", async () => {
-    const env = makeEnv({
-      "sites/demo/index.html": {
-        body: "<html>demo</html>",
-        contentType: "text/html; charset=utf-8",
+  it("serves static assets from env.ASSETS at / with SPA fallback", async () => {
+    const env = makeEnv(
+      {
+        "index.html": {
+          body: "<html>app shell</html>",
+          contentType: "text/html; charset=utf-8",
+        },
+        "assets/app.js": {
+          body: "console.log('hi')",
+          contentType: "application/javascript; charset=utf-8",
+        },
       },
-      "sites/demo/assets/app.js": {
-        body: "console.log('hi')",
-        contentType: "application/javascript; charset=utf-8",
-      },
-    });
+      "secret-token",
+    );
 
-    const asset = await handleFetch(new Request("https://forge.test/s/demo/assets/app.js"), env);
+    const root = await handleFetch(new Request("https://app.test/"), env);
+    expect(root.status).toBe(200);
+    expect(root.headers.get("content-type")).toBe("text/html; charset=utf-8");
+    expect(await root.text()).toBe("<html>app shell</html>");
+
+    const asset = await handleFetch(new Request("https://app.test/assets/app.js"), env);
     expect(asset.status).toBe(200);
     expect(asset.headers.get("content-type")).toBe("application/javascript; charset=utf-8");
     expect(await asset.text()).toBe("console.log('hi')");
 
-    const index = await handleFetch(new Request("https://forge.test/s/demo/"), env);
-    expect(index.status).toBe(200);
-    expect(await index.text()).toBe("<html>demo</html>");
+    const spaRoute = await handleFetch(new Request("https://app.test/dashboard/settings"), env);
+    expect(spaRoute.status).toBe(200);
+    expect(await spaRoute.text()).toBe("<html>app shell</html>");
   });
 
-  it("falls back to index.html for SPA routes", async () => {
+  it("returns 404 for missing concrete assets", async () => {
     const env = makeEnv({
-      "sites/spa/index.html": {
-        body: "<html>spa shell</html>",
+      "index.html": {
+        body: "<html>app shell</html>",
         contentType: "text/html; charset=utf-8",
       },
     });
 
-    const response = await handleFetch(
-      new Request("https://forge.test/s/spa/dashboard/settings"),
+    const missing = await handleFetch(new Request("https://app.test/assets/missing.js"), env);
+    expect(missing.status).toBe(404);
+    expect(await missing.text()).not.toContain("app shell");
+  });
+
+  it("rejects malformed and traversal asset paths", async () => {
+    const env = makeEnv({
+      "index.html": {
+        body: "<html>app shell</html>",
+        contentType: "text/html; charset=utf-8",
+      },
+      "secret.txt": {
+        body: "secret",
+        contentType: "text/plain; charset=utf-8",
+      },
+    });
+
+    const traversal = await handleFetch(
+      new Request("https://app.test/assets/%2e%2e%2fsecret.txt"),
       env,
     );
+    expect([400, 404]).toContain(traversal.status);
+    expect(await traversal.text()).not.toContain("secret");
 
-    expect(response.status).toBe(200);
-    expect(response.headers.get("content-type")).toBe("text/html; charset=utf-8");
-    expect(await response.text()).toBe("<html>spa shell</html>");
+    const malformed = await handleFetch(new Request("https://app.test/%zz"), env);
+    expect([400, 404]).toContain(malformed.status);
   });
 
-  it("returns 404 for unknown routes, missing sites, and missing concrete assets", async () => {
-    const env = makeEnv({
-      "sites/spa/index.html": {
-        body: "<html>spa shell</html>",
-        contentType: "text/html; charset=utf-8",
-      },
-    });
-
-    const unknown = await handleFetch(new Request("https://forge.test/nope"), env);
-    expect(unknown.status).toBe(404);
-
-    const missingSite = await handleFetch(new Request("https://forge.test/s/missing/"), env);
-    expect(missingSite.status).toBe(404);
-
-    const missingAsset = await handleFetch(
-      new Request("https://forge.test/s/spa/assets/missing.js"),
-      env,
-    );
-    expect(missingAsset.status).toBe(404);
-    expect(await missingAsset.text()).not.toContain("spa shell");
-  });
-
-  it("rejects malformed site ids before touching R2", async () => {
-    const env = makeEnv({
-      "sites/bad..site/index.html": {
-        body: "<html>should not be served</html>",
-        contentType: "text/html; charset=utf-8",
-      },
-    });
-
-    const response = await handleFetch(new Request("https://forge.test/s/bad..site/"), env);
-    expect(response.status).toBe(400);
-    expect(await response.text()).not.toContain("should not be served");
-  });
-
-  it.effect("rejects migrations touching shared internal tables with SchemaMigrationError", () =>
-    Effect.gen(function* () {
-      const layer = dbCartridges
-        .makeD1SchemaLayer(makeDatabase())
-        .pipe(Layer.provide(DbEventsInMemoryLayer));
-      const schema = yield* SchemaService.pipe(Effect.provide(layer));
-      for (const sql of ["DROP TABLE _forge_jobs", "DELETE FROM documents"]) {
-        const error = yield* Effect.flip(
-          schema.applyMigrations(
-            SiteId.make("demo"),
-            [{ id: "0001_protected", sql }],
-            "deploy-protected",
-          ),
-        );
-        expect(error).toBeInstanceOf(SchemaMigrationError);
-        expect(error).toMatchObject({ message: expect.stringContaining("protected table") });
-      }
-    }),
-  );
-
-  it("serves the shared directory and OpenAPI routes", async () => {
-    const env = makeEnv();
-    const directory = await handleFetch(new Request("https://forge.test/directory"), env);
-    expect(directory.status).toBe(200);
-    expect(directory.headers.get("content-type")).toContain("text/html");
-
-    const openapi = await handleFetch(new Request("https://forge.test/openapi.json"), env);
-    expect(openapi.status).toBe(200);
-    expect(openapi.headers.get("content-type")).toContain("application/json");
-    expect(await openapi.text()).toContain("openapi");
-  });
-
-  it("creates and lists documents through the shared routes and D1 adapter", async () => {
+  it("creates, reads, updates, and deletes notes through the shared routes and D1 adapter", async () => {
     const env = makeEnv();
 
     const create = await handleFetch(
-      jsonRequest("https://forge.test/api/db/posts", "POST", {
-        siteId: "demo",
-        data: { title: "Hello D1" },
+      jsonRequest("https://app.test/api/notes", "POST", {
+        title: "Hello D1",
+        body: "Body",
       }),
       env,
     );
     expect(create.status).toBe(201);
-    const created = Schema.decodeUnknownSync(DbCreateResponseSchema)(await create.json());
-    expect(created.document.data).toEqual({ title: "Hello D1" });
-    expect(created.document.version).toBe(1);
+    const created = Schema.decodeUnknownSync(NoteResponseSchema)(await create.json());
+    expect(created.note.title).toBe("Hello D1");
+    expect(created.note.body).toBe("Body");
 
-    const list = await handleFetch(new Request("https://forge.test/api/db/posts?siteId=demo"), env);
+    const list = await handleFetch(new Request("https://app.test/api/notes"), env);
     expect(list.status).toBe(200);
-    const listed = Schema.decodeUnknownSync(DbListResponseSchema)(await list.json());
-    expect(listed.documents).toHaveLength(1);
-    expect(listed.documents[0]?.id).toBe(created.document.id);
-    expect(listed.documents[0]?.data).toEqual({ title: "Hello D1" });
-  });
+    const listed = Schema.decodeUnknownSync(NotesListResponseSchema)(await list.json());
+    expect(listed.notes).toHaveLength(1);
+    expect(listed.notes[0]?.id).toBe(created.note.id);
 
-  it("stores uploaded bytes in R2 through the shared routes and R2 adapter", async () => {
-    const env = makeEnv();
-
-    const upload = await handleFetch(
-      new Request(
-        "https://forge.test/api/upload?siteId=demo&path=hello.txt&contentType=text/plain",
-        {
-          method: "POST",
-          headers: { "content-type": "application/octet-stream" },
-          body: encoder.encode("hello r2"),
-        },
-      ),
+    const get = await handleFetch(
+      new Request(`https://app.test/api/notes/${created.note.id}`),
       env,
     );
-    expect(upload.status).toBe(201);
-    expect(await upload.json()).toEqual({ ok: true, key: "sites/demo/hello.txt" });
+    expect(get.status).toBe(200);
+    const found = Schema.decodeUnknownSync(NoteResponseSchema)(await get.json());
+    expect(found.note.id).toBe(created.note.id);
 
-    const served = await handleFetch(new Request("https://forge.test/s/demo/hello.txt"), env);
-    expect(served.status).toBe(200);
-    expect(served.headers.get("content-type")).toBe("text/plain");
-    expect(await served.text()).toBe("hello r2");
-  });
-
-  it("runs handleScheduled cleanly against the D1 jobs layer", async () => {
-    const env = makeEnv();
-    const createdResponse = await handleFetch(
-      jsonRequest("https://forge.test/api/jobs", "POST", {
-        siteId: "demo",
-        name: "cleanup",
-        schedule: "* * * * *",
+    const update = await handleFetch(
+      jsonRequest(`https://app.test/api/notes/${created.note.id}`, "PATCH", {
+        title: "Edited D1",
       }),
       env,
     );
-    expect(createdResponse.status).toBe(201);
-    const created = Schema.decodeUnknownSync(JobResponseSchema)(await createdResponse.json());
+    expect(update.status).toBe(200);
+    const updated = Schema.decodeUnknownSync(NoteResponseSchema)(await update.json());
+    expect(updated.note.title).toBe("Edited D1");
+    expect(updated.note.body).toBe("Body");
 
-    const controller: ScheduledController = {
-      scheduledTime: Date.UTC(2100, 0, 1, 0, 0, 0),
-      cron: "* * * * *",
-      noRetry: () => {},
-    };
-
-    await expect(handleScheduled(controller, env)).resolves.toBeUndefined();
-    expect(worker.scheduled).toBe(handleScheduled);
-
-    const listResponse = await handleFetch(
-      new Request("https://forge.test/api/jobs?siteId=demo"),
+    const remove = await handleFetch(
+      new Request(`https://app.test/api/notes/${created.note.id}`, { method: "DELETE" }),
       env,
     );
-    expect(listResponse.status).toBe(200);
-    const listed = Schema.decodeUnknownSync(JobListResponseSchema)(await listResponse.json());
-    expect(listed.jobs).toHaveLength(1);
-    expect(listed.jobs[0]?.id).toBe(created.job.id);
-    expect(listed.jobs[0]?.lastStatus).toBe("error");
-    expect(listed.jobs[0]?.runCount).toBe(1);
+    expect(remove.status).toBe(200);
+    const deleted = Schema.decodeUnknownSync(DeleteNoteResponseSchema)(await remove.json());
+    expect(deleted.ok).toBe(true);
+
+    const missing = await handleFetch(
+      new Request(`https://app.test/api/notes/${created.note.id}`),
+      env,
+    );
+    expect(missing.status).toBe(404);
+  });
+
+  it("enforces API_TOKEN on /api/* but leaves health, OpenAPI, and static routes open", async () => {
+    const env = makeEnv(
+      {
+        "index.html": {
+          body: "<html>app shell</html>",
+          contentType: "text/html; charset=utf-8",
+        },
+      },
+      "secret-token",
+    );
+
+    const missing = await handleFetch(new Request("https://app.test/api/notes"), env);
+    expect(missing.status).toBe(401);
+
+    const wrong = await handleFetch(
+      new Request("https://app.test/api/notes", {
+        headers: { authorization: "Bearer wrong" },
+      }),
+      env,
+    );
+    expect(wrong.status).toBe(401);
+
+    const valid = await handleFetch(
+      new Request("https://app.test/api/notes", {
+        headers: { authorization: "Bearer secret-token" },
+      }),
+      env,
+    );
+    expect(valid.status).toBe(200);
+
+    const health = await handleFetch(new Request("https://app.test/health"), env);
+    expect(health.status).toBe(200);
+
+    const openapi = await handleFetch(new Request("https://app.test/openapi.json"), env);
+    expect(openapi.status).toBe(200);
+
+    const root = await handleFetch(new Request("https://app.test/"), env);
+    expect(root.status).toBe(200);
   });
 });

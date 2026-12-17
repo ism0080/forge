@@ -1,62 +1,47 @@
 import { describe, expect, it } from "@effect/vitest";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import { ConfigProvider, Context, Effect, Layer, Schema } from "effect";
-import { DbCreateResponseSchema, JobListResponseSchema, JobResponseSchema } from "@app/core";
-import { FetchHttpClient, HttpPlatform } from "effect/http";
+import { ConfigProvider, Layer, Schema } from "effect";
+import { DeleteNoteResponseSchema, NoteResponseSchema, NotesListResponseSchema } from "@app/core";
+import { HttpPlatform } from "effect/http";
 import * as Etag from "effect/http/Etag";
 import * as HttpRouter from "effect/http/HttpRouter";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { AppConfigLayer } from "@app/runtime";
-import { WebhookConfigLayer } from "@app/runtime";
-import { routes } from "@app/runtime";
-import { DbEventsInMemoryLayer } from "@app/runtime";
-import { SchemaServiceLayer } from "../src/cartridges/db/schema-service.js";
-import { SiteConnectionsLayer } from "../src/cartridges/db/sqlite-connection.js";
-import { SqliteDatabaseLayer } from "../src/cartridges/db/sqlite.js";
-import { JobForwarderService } from "@app/runtime";
-import { JobsServiceLayer } from "../src/cartridges/jobs/service.js";
-import { LocalFileStorageLayer } from "../src/cartridges/storage/local-file.js";
+import { AuthConfigService, AuthMiddleware, CorsMiddleware, routes } from "@app/runtime";
+import { SqliteNotesRepositoryLayer } from "../src/cartridges/db/index.js";
+import { staticFilesLayer } from "../src/cartridges/http/static.js";
 
-const jobForwarderTestLayer = Layer.succeed(JobForwarderService, {
-  forward: () => Effect.succeed({ ok: true }),
-});
+interface ServerOptions {
+  readonly apiToken?: string;
+  readonly setupStatic?: (root: string) => string;
+}
 
-const makeAppLayer = (root: string) => {
-  const config = ConfigProvider.layer(
-    ConfigProvider.fromUnknown({
-      STORAGE_ROOT: join(root, "store"),
-      DATABASE_ROOT: join(root, "db"),
-    }),
-  );
-  const base = Layer.mergeAll(
-    SiteConnectionsLayer,
-    DbEventsInMemoryLayer,
-    NodeServices.layer,
-    config,
-  );
+const configLayer = (values: Readonly<Record<string, string>>) =>
+  ConfigProvider.layer(ConfigProvider.fromUnknown(values));
+
+const makeAppLayer = (root: string, options: ServerOptions = {}) => {
+  const config = configLayer({
+    DATABASE_PATH: join(root, "app.db"),
+    API_TOKEN: options.apiToken ?? "",
+  });
+  const base = Layer.mergeAll(NodeServices.layer, config);
   const platform = Layer.mergeAll(HttpPlatform.layer, Etag.layerWeak).pipe(Layer.provide(base));
   const infra = Layer.mergeAll(base, platform);
-  const services = Layer.mergeAll(
-    AppConfigLayer,
-    LocalFileStorageLayer,
-    SqliteDatabaseLayer,
-    SchemaServiceLayer,
-    WebhookConfigLayer,
-    FetchHttpClient.layer,
-    JobsServiceLayer.pipe(Layer.provide(jobForwarderTestLayer)),
-  ).pipe(Layer.provide(infra));
-  return routes.pipe(Layer.provideMerge(Layer.mergeAll(services, infra)));
+  const services = Layer.mergeAll(AuthConfigService.layer, SqliteNotesRepositoryLayer).pipe(
+    Layer.provide(infra),
+  );
+  const staticLayer =
+    options.setupStatic === undefined ? Layer.empty : staticFilesLayer(options.setupStatic(root));
+  const app = Layer.mergeAll(routes, staticLayer, CorsMiddleware, AuthMiddleware);
+  return app.pipe(Layer.provideMerge(Layer.mergeAll(services, infra)));
 };
 
-type Handler = (request: Request, context?: Context.Context<never>) => Promise<Response>;
+type Handler = (request: Request) => Promise<Response>;
 
-const encodeJson = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown));
-
-const withServer = <A>(f: (handler: Handler) => Promise<A>): Promise<A> => {
-  const root = mkdtempSync(join(tmpdir(), "forge-http-"));
-  const { handler, dispose } = HttpRouter.toWebHandler(makeAppLayer(root), {
+const withServer = <A>(options: ServerOptions, f: (handler: Handler) => Promise<A>): Promise<A> => {
+  const root = mkdtempSync(join(tmpdir(), "app-http-"));
+  const { handler, dispose } = HttpRouter.toWebHandler(makeAppLayer(root, options), {
     disableLogger: true,
   });
   return f(handler).finally(() =>
@@ -64,133 +49,206 @@ const withServer = <A>(f: (handler: Handler) => Promise<A>): Promise<A> => {
   );
 };
 
-const jsonRequest = (url: string, method: string, body: Schema.Json): Request =>
+const encodeJson = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown));
+
+const jsonRequest = (
+  url: string,
+  method: string,
+  body: Schema.Json,
+  headers: Readonly<Record<string, string>> = {},
+): Request =>
   new Request(url, {
     method,
-    headers: { "content-type": "application/json" },
+    headers: { "content-type": "application/json", ...headers },
     body: encodeJson(body),
   });
 
-const siteId = "http-demo";
-
 describe("HTTP contract", () => {
-  it("returns the documented document CRUD status codes", () =>
-    withServer(async (handler) => {
+  it("reports health", () =>
+    withServer({}, async (handler) => {
+      const response = await handler(new Request("http://app.test/health"));
+      expect(response.status).toBe(200);
+      expect(response.headers.get("content-type")).toContain("application/json");
+      expect(await response.text()).toBe('{"healthy":true}');
+    }));
+
+  it("serves the OpenAPI document", () =>
+    withServer({}, async (handler) => {
+      const response = await handler(new Request("http://app.test/openapi.json"));
+      expect(response.status).toBe(200);
+      const text = await response.text();
+      expect(text).toContain("App HttpApi");
+      expect(text).toContain("/api/notes");
+    }));
+
+  it("supports notes CRUD and returns 404 for missing notes", () =>
+    withServer({}, async (handler) => {
       const create = await handler(
-        jsonRequest("http://forge/api/db/posts", "POST", { siteId, data: { title: "hi" } }),
-      );
-      expect(create.status).toBe(201);
-      const { document } = Schema.decodeUnknownSync(DbCreateResponseSchema)(await create.json());
-
-      const list = await handler(new Request(`http://forge/api/db/posts?siteId=${siteId}`));
-      expect(list.status).toBe(200);
-
-      const found = await handler(
-        new Request(`http://forge/api/db/posts/${document.id}?siteId=${siteId}`),
-      );
-      expect(found.status).toBe(200);
-
-      const missing = await handler(
-        new Request(`http://forge/api/db/posts/missing?siteId=${siteId}`),
-      );
-      expect(missing.status).toBe(404);
-
-      const updateConflict = await handler(
-        jsonRequest(`http://forge/api/db/posts/${document.id}`, "PUT", {
-          siteId,
-          data: { title: "edited" },
-          expectedVersion: 99,
-        }),
-      );
-      expect(updateConflict.status).toBe(409);
-
-      const deleteConflict = await handler(
-        new Request(
-          `http://forge/api/db/posts/${document.id}?siteId=${siteId}&expectedVersion=99`,
-          { method: "DELETE" },
-        ),
-      );
-      expect(deleteConflict.status).toBe(409);
-
-      const deleted = await handler(
-        new Request(
-          `http://forge/api/db/posts/${document.id}?siteId=${siteId}&expectedVersion=${document.version}`,
-          { method: "DELETE" },
-        ),
-      );
-      expect(deleted.status).toBe(200);
-    }));
-
-  it("returns 404 for missing sites and unknown directory deletes", () =>
-    withServer(async (handler) => {
-      const site = await handler(new Request("http://forge/sites/nope/index.html"));
-      expect(site.status).toBe(404);
-
-      const deletion = await handler(
-        new Request("http://forge/directory/nope", { method: "DELETE" }),
-      );
-      expect(deletion.status).toBe(404);
-    }));
-
-  it("returns 400 for unknown tables", () =>
-    withServer(async (handler) => {
-      const unknown = await handler(
-        new Request(`http://forge/api/tables/does_not_exist?siteId=${siteId}`),
-      );
-      expect(unknown.status).toBe(400);
-    }));
-
-  it("creates, lists, runs, and deletes scheduled jobs", () =>
-    withServer(async (handler) => {
-      const create = await handler(
-        jsonRequest("http://forge/api/jobs", "POST", {
-          siteId,
-          name: "nightly-cleanup",
-          schedule: "0 3 * * *",
-          payload: { kind: "cleanup" },
+        jsonRequest("http://app.test/api/notes", "POST", {
+          title: "First note",
+          body: "Hello",
         }),
       );
       expect(create.status).toBe(201);
-      const created = Schema.decodeUnknownSync(JobResponseSchema)(await create.json());
-      expect(created.job.name).toBe("nightly-cleanup");
+      const created = Schema.decodeUnknownSync(NoteResponseSchema)(await create.json());
+      expect(created.note.title).toBe("First note");
+      expect(created.note.body).toBe("Hello");
+      expect(created.note.createdAt).toBe(created.note.updatedAt);
 
-      const list = await handler(new Request(`http://forge/api/jobs?siteId=${siteId}`));
+      const list = await handler(new Request("http://app.test/api/notes"));
       expect(list.status).toBe(200);
-      const listed = Schema.decodeUnknownSync(JobListResponseSchema)(await list.json());
-      expect(listed.jobs).toHaveLength(1);
+      const listed = Schema.decodeUnknownSync(NotesListResponseSchema)(await list.json());
+      expect(listed.notes).toHaveLength(1);
+      expect(listed.notes[0]?.id).toBe(created.note.id);
 
-      const run = await handler(
-        new Request(`http://forge/api/jobs/${created.job.id}/run?siteId=${siteId}`, {
-          method: "POST",
+      const get = await handler(new Request(`http://app.test/api/notes/${created.note.id}`));
+      expect(get.status).toBe(200);
+      const found = Schema.decodeUnknownSync(NoteResponseSchema)(await get.json());
+      expect(found.note.id).toBe(created.note.id);
+
+      const update = await handler(
+        jsonRequest(`http://app.test/api/notes/${created.note.id}`, "PATCH", {
+          title: "Edited",
         }),
       );
-      expect(run.status).toBe(200);
-      const ran = Schema.decodeUnknownSync(JobResponseSchema)(await run.json());
-      expect(ran.job.lastStatus).toBe("success");
+      expect(update.status).toBe(200);
+      const updated = Schema.decodeUnknownSync(NoteResponseSchema)(await update.json());
+      expect(updated.note.title).toBe("Edited");
+      expect(updated.note.body).toBe("Hello");
 
-      const removed = await handler(
-        new Request(
-          `http://forge/api/jobs/${created.job.id}?siteId=${siteId}&expectedVersion=${ran.job.version}`,
-          { method: "DELETE" },
-        ),
+      const remove = await handler(
+        new Request(`http://app.test/api/notes/${created.note.id}`, { method: "DELETE" }),
       );
-      expect(removed.status).toBe(200);
-    }));
+      expect(remove.status).toBe(200);
+      const deleted = Schema.decodeUnknownSync(DeleteNoteResponseSchema)(await remove.json());
+      expect(deleted.ok).toBe(true);
 
-  it("rejects invalid cron schedules and missing jobs", () =>
-    withServer(async (handler) => {
-      const invalid = await handler(
-        jsonRequest("http://forge/api/jobs", "POST", {
-          siteId,
-          name: "broken",
-          schedule: "not a cron",
-        }),
-      );
-      expect(invalid.status).toBe(400);
-
-      const missing = await handler(
-        new Request(`http://forge/api/jobs/missing/run?siteId=${siteId}`, { method: "POST" }),
-      );
+      const missing = await handler(new Request("http://app.test/api/notes/missing"));
       expect(missing.status).toBe(404);
+
+      const missingUpdate = await handler(
+        jsonRequest("http://app.test/api/notes/missing", "PATCH", { title: "Nope" }),
+      );
+      expect(missingUpdate.status).toBe(404);
+
+      const missingDelete = await handler(
+        new Request("http://app.test/api/notes/missing", { method: "DELETE" }),
+      );
+      expect(missingDelete.status).toBe(404);
     }));
+
+  it("rejects invalid create payloads", () =>
+    withServer({}, async (handler) => {
+      const response = await handler(
+        jsonRequest("http://app.test/api/notes", "POST", { title: "" }),
+      );
+      expect(response.status).toBe(400);
+    }));
+
+  it("leaves /api open when API_TOKEN is unset", () =>
+    withServer({}, async (handler) => {
+      const response = await handler(new Request("http://app.test/api/notes"));
+      expect(response.status).toBe(200);
+    }));
+
+  it("enforces the bearer token on /api/* when API_TOKEN is set", () =>
+    withServer({ apiToken: "secret-token" }, async (handler) => {
+      const missing = await handler(new Request("http://app.test/api/notes"));
+      expect(missing.status).toBe(401);
+      expect(await missing.json()).toEqual({
+        error: "unauthorized",
+        message: "Missing or invalid bearer token",
+      });
+
+      const wrong = await handler(
+        new Request("http://app.test/api/notes", {
+          headers: { authorization: "Bearer wrong-token" },
+        }),
+      );
+      expect(wrong.status).toBe(401);
+
+      const valid = await handler(
+        new Request("http://app.test/api/notes", {
+          headers: { authorization: "Bearer secret-token" },
+        }),
+      );
+      expect(valid.status).toBe(200);
+
+      const health = await handler(new Request("http://app.test/health"));
+      expect(health.status).toBe(200);
+
+      const openapi = await handler(new Request("http://app.test/openapi.json"));
+      expect(openapi.status).toBe(200);
+    }));
+
+  it("allows CORS preflight OPTIONS on /api/* when API_TOKEN is set", () =>
+    withServer({ apiToken: "secret-token" }, async (handler) => {
+      const response = await handler(
+        new Request("http://app.test/api/notes", {
+          method: "OPTIONS",
+          headers: {
+            origin: "http://localhost:5173",
+            "access-control-request-method": "GET",
+            "access-control-request-headers": "authorization",
+          },
+        }),
+      );
+      expect(response.status).not.toBe(401);
+    }));
+
+  it("serves static assets with SPA fallback at /", () =>
+    withServer(
+      {
+        apiToken: "secret-token",
+        setupStatic: (root) => {
+          const publicDir = join(root, "public");
+          mkdirSync(join(publicDir, "assets"), { recursive: true });
+          writeFileSync(join(publicDir, "index.html"), "<html>app shell</html>");
+          writeFileSync(join(publicDir, "assets", "app.js"), "console.log('hi')");
+          return publicDir;
+        },
+      },
+      async (handler) => {
+        const index = await handler(new Request("http://app.test/"));
+        expect(index.status).toBe(200);
+        expect(index.headers.get("content-type")).toBe("text/html; charset=utf-8");
+        expect(await index.text()).toBe("<html>app shell</html>");
+
+        const asset = await handler(new Request("http://app.test/assets/app.js"));
+        expect(asset.status).toBe(200);
+        expect(asset.headers.get("content-type")).toBe("application/javascript; charset=utf-8");
+        expect(await asset.text()).toBe("console.log('hi')");
+
+        const spaRoute = await handler(new Request("http://app.test/dashboard/settings"));
+        expect(spaRoute.status).toBe(200);
+        expect(await spaRoute.text()).toBe("<html>app shell</html>");
+
+        const missingAsset = await handler(new Request("http://app.test/assets/missing.js"));
+        expect(missingAsset.status).toBe(404);
+
+        const unknownApi = await handler(
+          new Request("http://app.test/api/unknown", {
+            headers: { authorization: "Bearer secret-token" },
+          }),
+        );
+        expect(unknownApi.status).toBe(404);
+        expect(await unknownApi.text()).not.toContain("app shell");
+
+        const health = await handler(new Request("http://app.test/health"));
+        expect(health.status).toBe(200);
+        expect(await health.text()).toBe('{"healthy":true}');
+
+        const rootHead = await handler(new Request("http://app.test/", { method: "HEAD" }));
+        expect(rootHead.status).toBe(200);
+        expect(rootHead.headers.get("content-type")).toBe("text/html; charset=utf-8");
+        expect(await rootHead.text()).toBe("");
+
+        const indexHead = await handler(
+          new Request("http://app.test/index.html", { method: "HEAD" }),
+        );
+        expect(indexHead.status).toBe(200);
+        expect(indexHead.headers.get("content-type")).toBe("text/html; charset=utf-8");
+        expect(await indexHead.text()).toBe("");
+      },
+    ));
 });

@@ -1,17 +1,15 @@
 import { describe, expect, it } from "@effect/vitest";
 import { Context, Deferred, Effect, Exit, Fiber, Layer, Ref, Scope } from "effect";
 import * as TestClock from "effect/testing/TestClock";
+import { StorageService } from "@app/runtime";
 import {
   cartridgeFromLayer,
   composeCartridges,
-  dbEventsCartridge,
-  dbEventsConsoleTapCartridge,
   optionalCartridge,
   parseDisabledCartridges,
   storageCartridge,
   withCartridgeLifecycle,
 } from "../src/cartridges/index.js";
-import { DbEventsService, StorageService } from "@app/runtime";
 
 class TestConfigService extends Context.Service<TestConfigService, { readonly value: string }>()(
   "test/TestConfigService",
@@ -58,20 +56,7 @@ describe("cartridges", () => {
       yield* useCore.pipe(Effect.provide(enabledLayer));
       expect(yield* Ref.get(built)).toBe(true);
 
-      const disabledConsoleTap = optionalCartridge(
-        dbEventsConsoleTapCartridge,
-        new Set(["db-events-console-tap"]),
-      ).pipe(Layer.provideMerge(dbEventsCartridge.layer));
-
-      yield* Effect.gen(function* () {
-        const events = yield* DbEventsService;
-        expect(events.publish).toBeTypeOf("function");
-      }).pipe(Effect.provide(disabledConsoleTap));
-
-      expect(parseDisabledCartridges(" job-runner, db-events-console-tap ,, ")).toEqual([
-        "job-runner",
-        "db-events-console-tap",
-      ]);
+      expect(parseDisabledCartridges(" rate-limit, cache ,, ")).toEqual(["rate-limit", "cache"]);
     }),
   );
 
@@ -103,7 +88,7 @@ describe("cartridges", () => {
           const config = yield* TestConfigService;
           const storage = yield* StorageService;
           expect(config.value).toBe("swapped-storage");
-          return yield* storage.getObject("sites", "sites/demo/index.html");
+          return yield* storage.getObject("sites", "assets/logo.png");
         }).pipe(Effect.provide(swappedLayer));
 
         expect(new TextDecoder().decode(bytes)).toBe("from-memory-storage");

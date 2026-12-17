@@ -1,14 +1,7 @@
 import { describe, expect, it } from "@effect/vitest";
-import { Effect, Layer, Option } from "effect";
+import { Effect, Option } from "effect";
 import * as TestClock from "effect/testing/TestClock";
-import { CollectionId, DocumentId, SiteId } from "@app/core";
-import { DbEventsService, dbEventsCartridge } from "@app/runtime";
-import {
-  CacheService,
-  InMemoryCacheLayer,
-  cacheCartridge,
-  cacheInvalidationTapCartridge,
-} from "../src/cartridges/cache/index.js";
+import { CacheService, InMemoryCacheLayer } from "../src/cartridges/cache/index.js";
 
 const provideCache = <A, E>(effect: Effect.Effect<A, E, CacheService>): Effect.Effect<A, E> =>
   effect.pipe(Effect.provide(InMemoryCacheLayer));
@@ -61,34 +54,4 @@ describe("cache", () => {
       }),
     ),
   );
-
-  it.effect("invalidates a site's cache when a db event is published", () => {
-    const base = Layer.merge(dbEventsCartridge.layer, cacheCartridge.layer);
-    const layer = Layer.provideMerge(cacheInvalidationTapCartridge.layer, base);
-
-    return Effect.gen(function* () {
-      const cache = yield* CacheService;
-      const events = yield* DbEventsService;
-
-      yield* cache.set("site-a", "doc:1", "cached", "60 seconds");
-      yield* cache.set("site-b", "doc:1", "other", "60 seconds");
-
-      yield* Effect.yieldNow;
-
-      yield* events.publish({
-        type: "created",
-        siteId: SiteId.make("site-a"),
-        collection: CollectionId.make("posts"),
-        id: DocumentId.make("doc-1"),
-        at: "2026-01-01T00:00:00.000Z",
-      });
-
-      yield* Effect.yieldNow;
-      yield* Effect.yieldNow;
-      yield* Effect.yieldNow;
-
-      expect(Option.isNone(yield* cache.get("site-a", "doc:1"))).toBe(true);
-      expect(Option.getOrNull(yield* cache.get("site-b", "doc:1"))).toBe("other");
-    }).pipe(Effect.provide(layer));
-  });
 });

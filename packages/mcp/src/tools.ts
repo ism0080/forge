@@ -15,7 +15,7 @@ export type ForgeMcpFetch = (url: string, request: ForgeMcpFetchRequest) => Prom
 
 export interface ForgeMcpToolOptions {
   readonly baseUrl: string;
-  readonly siteId?: string;
+  readonly token?: string;
   readonly tools?: ReadonlyArray<McpToolDefinition>;
   readonly fetch?: ForgeMcpFetch;
 }
@@ -116,34 +116,17 @@ const requiredPathParameter = (
 const substitutePath = (
   definition: McpToolDefinition,
   params: Readonly<Record<string, Schema.Json>>,
-  siteId: string,
 ): string => {
   let path = definition.path;
-  if (path.includes("*") && siteId.length > 0) {
-    path = path.replace("*", `${encodeURIComponent(siteId)}/`);
-  }
   for (const name of definition.pathParameters) {
     path = path.replaceAll(`:${name}`, requiredPathParameter(params, name));
   }
   return path;
 };
 
-const buildQuery = (
-  definition: McpToolDefinition,
-  args: ForgeToolArguments,
-  siteId: string,
-): string => {
+const buildQuery = (args: ForgeToolArguments): string => {
   const query = args.query ?? {};
   const search = new URLSearchParams();
-  const expectsSiteId = definition.queryParameters.includes("siteId");
-  const providedSiteId = query.siteId;
-  if (
-    expectsSiteId &&
-    (providedSiteId === undefined || providedSiteId === null) &&
-    siteId.length > 0
-  ) {
-    search.set("siteId", siteId);
-  }
   for (const [key, value] of Object.entries(query)) {
     if (value === undefined || value === null) {
       continue;
@@ -159,29 +142,9 @@ interface BuiltRequestBody {
   readonly contentType: string | undefined;
 }
 
-const withDefaultPayloadSiteId = (
-  definition: McpToolDefinition,
-  payload: Schema.Json,
-  siteId: string,
-): Schema.Json => {
-  if (siteId.length === 0 || !definition.payloadFields.includes("siteId")) {
-    return payload;
-  }
-  const decoded = Schema.decodeUnknownOption(JsonRecordSchema)(payload);
-  if (Option.isNone(decoded)) {
-    return payload;
-  }
-  const current = decoded.value.siteId;
-  if (current !== undefined && current !== null) {
-    return payload;
-  }
-  return { ...decoded.value, siteId };
-};
-
 const buildRequestBody = (
   definition: McpToolDefinition,
   payload: Schema.Json | undefined,
-  siteId: string,
 ): BuiltRequestBody => {
   if (payload === undefined || definition.payloadEncoding === "none") {
     return { value: undefined, contentType: undefined };
@@ -196,7 +159,7 @@ const buildRequestBody = (
     };
   }
   return {
-    value: encodeJson(withDefaultPayloadSiteId(definition, payload, siteId)),
+    value: encodeJson(payload),
     contentType: "application/json",
   };
 };
@@ -207,7 +170,7 @@ const decodeResponse = async (
 ): Promise<Schema.Json> => {
   if (!response.ok) {
     const text = await response.text();
-    throw new Error(`Forge request failed with HTTP ${response.status}: ${text}`);
+    throw new Error(`App request failed with HTTP ${response.status}: ${text}`);
   }
   if (definition.outputMode === "none") {
     await response.text();
@@ -242,7 +205,7 @@ const toStructuredContent = (
 
 interface ToolRuntime {
   readonly baseUrl: string;
-  readonly siteId: string;
+  readonly token: string;
   readonly fetch: ForgeMcpFetch;
 }
 
@@ -252,16 +215,24 @@ const dispatchDefinition = async (
   args: ForgeToolArguments,
 ): Promise<ForgeToolStructuredContent> => {
   const params = args.params ?? {};
-  const path = substitutePath(definition, params, runtime.siteId);
-  const query = buildQuery(definition, args, runtime.siteId);
+  const path = substitutePath(definition, params);
+  const query = buildQuery(args);
   const url = `${runtime.baseUrl}${path}${query}`;
   const request: Mutable<ForgeMcpFetchRequest> = { method: definition.method };
-  const requestBody = buildRequestBody(definition, args.payload, runtime.siteId);
+  const requestBody = buildRequestBody(definition, args.payload);
   if (requestBody.value !== undefined) {
     request.body = requestBody.value;
   }
-  if (requestBody.contentType !== undefined) {
+  const authorization = runtime.token.length > 0 ? `Bearer ${runtime.token}` : undefined;
+  if (requestBody.contentType !== undefined && authorization !== undefined) {
+    request.headers = {
+      "content-type": requestBody.contentType,
+      authorization,
+    };
+  } else if (requestBody.contentType !== undefined) {
     request.headers = { "content-type": requestBody.contentType };
+  } else if (authorization !== undefined) {
+    request.headers = { authorization };
   }
   const response = await runtime.fetch(url, request);
   const result = await decodeResponse(definition, response);
@@ -273,7 +244,7 @@ export const createForgeToolHandlers = (
 ): ReadonlyMap<string, ForgeMcpToolHandler> => {
   const runtime: ToolRuntime = {
     baseUrl: normalizeBaseUrl(options.baseUrl),
-    siteId: options.siteId ?? "",
+    token: options.token ?? "",
     fetch: options.fetch ?? defaultFetch,
   };
   const definitions = options.tools ?? projectMcpTools(Api);

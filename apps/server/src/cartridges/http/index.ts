@@ -1,7 +1,9 @@
 import { Config, Effect, Layer } from "effect";
 import * as ByteSize from "effect/ByteSize";
 import { HttpIncomingMessage } from "effect/http";
-import { cartridgeFromLayer, DEFAULT_UPLOAD_MAX_BYTES } from "@app/runtime";
+import { cartridgeFromLayer } from "@app/runtime";
+
+const DEFAULT_UPLOAD_MAX_BYTES = 10_000_000;
 
 export const RequestBodyLimitLive = Layer.effect(
   HttpIncomingMessage.MaxBodySize,
@@ -15,6 +17,8 @@ export const RequestBodyLimitCartridge = cartridgeFromLayer(
   "request-body-limit",
   RequestBodyLimitLive,
 );
+
+export { staticFilesLayer } from "./static.js";
 
 export {
   CacheRateLimitLayer,

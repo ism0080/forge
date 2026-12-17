@@ -1,121 +1,74 @@
 import { describe, expect, it } from "@effect/vitest";
 import { Effect, Schema } from "effect";
 import {
-  DbDocumentFromJson,
-  DbDocumentSchema,
-  DocumentId,
-  ForgeConfigFromJson,
-  ForgeConfigSchema,
-  SiteId,
+  CreateNoteInputSchema,
+  DeleteNoteResponseSchema,
+  NoteNotFoundError,
+  NoteResponseSchema,
+  NoteSchema,
+  NotesListResponseSchema,
+  NoteId,
+  UnauthorizedError,
+  UpdateNoteInputSchema,
 } from "../src/index.js";
 
-describe("ForgeConfigSchema", () => {
-  it("decodes a valid config", () => {
-    const config = Schema.decodeSync(ForgeConfigSchema)({
-      siteId: "demo",
-      entry: ".",
-      apiBaseUrl: "https://example.com",
-      spa: true,
-    });
+const validNote = {
+  id: "note-1",
+  title: "Hello",
+  body: "World",
+  createdAt: "2026-01-01T00:00:00.000Z",
+  updatedAt: "2026-01-01T00:00:00.000Z",
+};
 
-    expect(config.siteId).toBe("demo");
-    expect(config.spa).toBe(true);
+describe("NoteSchema", () => {
+  it("decodes a valid note and brands its id", () => {
+    const note = Schema.decodeSync(NoteSchema)(validNote);
+
+    const id: NoteId = note.id;
+    expect(id).toBe("note-1");
+    expect(note.title).toBe("Hello");
+    expect(note.body).toBe("World");
   });
 
-  it("brands siteId as SiteId", () => {
-    const config = Schema.decodeSync(ForgeConfigSchema)({
-      siteId: "demo",
-      entry: ".",
-      apiBaseUrl: "https://example.com",
-    });
+  it("decodes note response wrappers", () => {
+    const response = Schema.decodeSync(NoteResponseSchema)({ note: validNote });
+    expect(response.note.id).toBe("note-1");
 
-    expect(config.siteId).toBeTypeOf("string");
+    const list = Schema.decodeSync(NotesListResponseSchema)({ notes: [validNote] });
+    expect(list.notes).toHaveLength(1);
+
+    const deleted = Schema.decodeSync(DeleteNoteResponseSchema)({ ok: true });
+    expect(deleted.ok).toBe(true);
   });
 
-  it("decodes an optional Drizzle migration directory", () => {
-    const config = Schema.decodeSync(ForgeConfigSchema)({
-      siteId: "demo",
-      entry: "dist",
-      apiBaseUrl: "https://example.com",
-      database: { migrations: "drizzle" },
-    });
-
-    expect(config.database?.migrations).toBe("drizzle");
-  });
-
-  it("rejects config missing apiBaseUrl", () => {
-    expect(() =>
-      Schema.decodeUnknownSync(ForgeConfigSchema)({
-        siteId: "demo",
-        entry: ".",
-      }),
-    ).toThrow();
-  });
-});
-
-describe("ForgeConfigFromJson", () => {
-  it("decodes a JSON string in one step", () => {
-    const json = Schema.encodeSync(ForgeConfigFromJson)({
-      siteId: SiteId.make("demo"),
-      entry: ".",
-      apiBaseUrl: "https://example.com",
-      spa: false,
-    });
-
-    const config = Schema.decodeSync(ForgeConfigFromJson)(json);
-
-    expect(config.siteId).toBe("demo");
-    expect(config.spa).toBe(false);
-  });
-
-  it("rejects malformed JSON", () => {
-    expect(() => Schema.decodeSync(ForgeConfigFromJson)("not json")).toThrow();
-  });
-});
-
-describe("DbDocumentSchema", () => {
-  const valid = {
-    id: "doc-1",
-    siteId: "site-a",
-    collection: "posts",
-    data: { title: "Hello" },
-    version: 1,
-    createdAt: "2026-01-01T00:00:00.000Z",
-    updatedAt: "2026-01-01T00:00:00.000Z",
-  };
-
-  it("decodes a valid document", () => {
-    const document = Schema.decodeSync(DbDocumentSchema)(valid);
-    expect(document.id).toBe("doc-1");
-    expect(document.data).toEqual({ title: "Hello" });
-  });
-
-  it("round-trips through JSON", () => {
-    const json = Schema.encodeSync(DbDocumentFromJson)(Schema.decodeSync(DbDocumentSchema)(valid));
-    const document = Schema.decodeSync(DbDocumentFromJson)(json);
-    expect(document.siteId).toBe("site-a");
-  });
-
-  it("brands document ids", () => {
-    const document = Schema.decodeSync(DbDocumentSchema)(valid);
-    const id: DocumentId = document.id;
-    expect(id).toBe("doc-1");
-  });
-});
-
-describe("DbDocument decode effect", () => {
-  it.effect("decodes via an Effect", () =>
+  it.effect("decodes a note via an Effect", () =>
     Effect.gen(function* () {
-      const document = yield* Schema.decodeEffect(DbDocumentSchema)({
-        id: DocumentId.make("doc-1"),
-        siteId: SiteId.make("site-a"),
-        collection: "posts",
-        data: {},
-        version: 1,
-        createdAt: "2026-01-01T00:00:00.000Z",
-        updatedAt: "2026-01-01T00:00:00.000Z",
-      });
-      expect(document.id).toBe("doc-1");
+      const note = yield* Schema.decodeEffect(NoteSchema)(validNote);
+      expect(note.id).toBe("note-1");
     }),
   );
+});
+
+describe("note input schemas", () => {
+  it("requires a non-empty title when creating a note", () => {
+    expect(() => Schema.decodeSync(CreateNoteInputSchema)({ title: "" })).toThrow();
+    const input = Schema.decodeSync(CreateNoteInputSchema)({ title: "Hello" });
+    expect(input.body).toBeUndefined();
+  });
+
+  it("allows partial updates", () => {
+    const input = Schema.decodeSync(UpdateNoteInputSchema)({ body: "Only body" });
+    expect(input.title).toBeUndefined();
+    expect(input.body).toBe("Only body");
+  });
+});
+
+describe("api errors", () => {
+  it("carries HTTP status annotations", () => {
+    const notFound = new NoteNotFoundError({ id: NoteId.make("missing") });
+    expect(notFound._tag).toBe("NoteNotFoundError");
+
+    const unauthorized = new UnauthorizedError({ message: "invalid token" });
+    expect(unauthorized._tag).toBe("UnauthorizedError");
+  });
 });

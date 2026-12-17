@@ -1,33 +1,20 @@
-# Forge Web
+# App Web
 
-The reference React PWA for Forge, backed by Forge's SQLite storage with Drizzle.
+The reference React PWA for the single-app template, backed by the shared notes
+API.
 
-## Database
+## Development
 
-This template owns its schema with Drizzle. The `notes` table in
-`src/db/schema.ts` uses Forge's four managed columns — `id`, `version`,
-`createdAt`, and `updatedAt` — which Forge generates and maintains for you.
-
-`forge.json` wires the migration directory and build output:
-
-```json
-{
-  "siteId": "web",
-  "entry": "dist",
-  "apiBaseUrl": "http://localhost:8787",
-  "spa": true,
-  "database": {
-    "migrations": "drizzle"
-  }
-}
-```
-
-Generate migrations after changing the schema, then apply them:
+Run the API server and the web app together:
 
 ```bash
-pnpm db:generate
-forge db push
+pnpm dev:api
+pnpm --filter @app/web dev
 ```
 
-The home route reads and writes notes through the typed `client.db.table(notes)`
-client from `@app/sdk`.
+Vite proxies `/api` and `/health` to `http://localhost:8787`. In production the
+app is served at `/` alongside the API, so the SDK client uses an empty base
+URL unless `VITE_API_BASE_URL` is set.
+
+The home route reads, creates, edits, and deletes notes through the typed
+`client.notes` API from `@app/sdk` with TanStack Query.

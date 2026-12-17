@@ -1,99 +1,65 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "@effect/vitest";
-import * as NodeServices from "@effect/platform-node/NodeServices";
-import { CliError } from "@app/core";
+import { ConfigProvider } from "effect";
 import * as Effect from "effect/Effect";
-import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
-import { readCliVersion, readForgeConfig, readForgeConfigOptional } from "../src/config.js";
+import { readCliVersion, resolveApiBaseUrl, resolveApiToken } from "../src/config.js";
 
-const validConfigJson = `{
-  "siteId": "demo",
-  "entry": "dist",
-  "apiBaseUrl": "https://example.com",
-  "spa": true
-}`;
-
-describe("readForgeConfig", () => {
-  it.effect("reads and decodes forge.json", () =>
+describe("resolveApiBaseUrl", () => {
+  it.effect("prefers the flag over the environment", () =>
     Effect.gen(function* () {
-      const fs = yield* FileSystem.FileSystem;
-      const dir = yield* fs.makeTempDirectoryScoped();
-      yield* fs.writeFileString(`${dir}/forge.json`, validConfigJson);
-
-      const config = yield* readForgeConfig(dir);
-
-      expect(config.siteId).toBe("demo");
-      expect(config.entry).toBe("dist");
-      expect(config.apiBaseUrl).toBe("https://example.com");
-      expect(config.spa).toBe(true);
-    }).pipe(Effect.provide(NodeServices.layer)),
+      const url = yield* resolveApiBaseUrl(Option.some("https://flag.test"));
+      expect(url).toBe("https://flag.test");
+    }).pipe(
+      Effect.provide(
+        ConfigProvider.layer(ConfigProvider.fromUnknown({ API_BASE_URL: "https://env.test" })),
+      ),
+    ),
   );
 
-  it.effect("fails when forge.json is missing", () =>
+  it.effect("reads API_BASE_URL from the environment", () =>
     Effect.gen(function* () {
-      const fs = yield* FileSystem.FileSystem;
-      const dir = yield* fs.makeTempDirectoryScoped();
-
-      const error = yield* readForgeConfig(dir).pipe(Effect.flip);
-
-      expect(error).toBeInstanceOf(CliError);
-      expect(error.message).toBe("Unable to read forge.json");
-    }).pipe(Effect.provide(NodeServices.layer)),
+      const fromEnv = yield* resolveApiBaseUrl(Option.none());
+      expect(fromEnv).toBe("https://env.test");
+    }).pipe(
+      Effect.provide(
+        ConfigProvider.layer(ConfigProvider.fromUnknown({ API_BASE_URL: "https://env.test" })),
+      ),
+    ),
   );
 
-  it.effect("fails when forge.json is invalid JSON", () =>
+  it.effect("uses the local default when API_BASE_URL is unset", () =>
     Effect.gen(function* () {
-      const fs = yield* FileSystem.FileSystem;
-      const dir = yield* fs.makeTempDirectoryScoped();
-      yield* fs.writeFileString(`${dir}/forge.json`, "{ not valid json");
-
-      const error = yield* readForgeConfig(dir).pipe(Effect.flip);
-
-      expect(error).toBeInstanceOf(CliError);
-      expect(error.message).toBe("Invalid forge.json");
-    }).pipe(Effect.provide(NodeServices.layer)),
+      const url = yield* resolveApiBaseUrl(Option.none());
+      expect(url).toBe("http://localhost:8787");
+    }).pipe(Effect.provide(ConfigProvider.layer(ConfigProvider.fromUnknown({})))),
   );
 });
 
-describe("readForgeConfigOptional", () => {
-  it.effect("returns some for an existing valid config", () =>
+describe("resolveApiToken", () => {
+  it.effect("prefers the flag over API_TOKEN", () =>
     Effect.gen(function* () {
-      const fs = yield* FileSystem.FileSystem;
-      const dir = yield* fs.makeTempDirectoryScoped();
-      yield* fs.writeFileString(`${dir}/forge.json`, validConfigJson);
-
-      const result = yield* readForgeConfigOptional(dir);
-
-      expect(Option.isSome(result)).toBe(true);
-      const config = Option.getOrThrow(result);
-      expect(config.siteId).toBe("demo");
-      expect(config.entry).toBe("dist");
-    }).pipe(Effect.provide(NodeServices.layer)),
+      const token = yield* resolveApiToken(Option.some("flag-token"));
+      expect(Option.getOrNull(token)).toBe("flag-token");
+    }).pipe(
+      Effect.provide(ConfigProvider.layer(ConfigProvider.fromUnknown({ API_TOKEN: "env-token" }))),
+    ),
   );
 
-  it.effect("returns none when forge.json is missing", () =>
+  it.effect("reads API_TOKEN from the environment", () =>
     Effect.gen(function* () {
-      const fs = yield* FileSystem.FileSystem;
-      const dir = yield* fs.makeTempDirectoryScoped();
-
-      const result = yield* readForgeConfigOptional(dir);
-
-      expect(Option.isNone(result)).toBe(true);
-    }).pipe(Effect.provide(NodeServices.layer)),
+      const token = yield* resolveApiToken(Option.none());
+      expect(Option.getOrNull(token)).toBe("env-token");
+    }).pipe(
+      Effect.provide(ConfigProvider.layer(ConfigProvider.fromUnknown({ API_TOKEN: "env-token" }))),
+    ),
   );
 
-  it.effect("fails when forge.json is invalid JSON", () =>
+  it.effect("returns none when no token is configured", () =>
     Effect.gen(function* () {
-      const fs = yield* FileSystem.FileSystem;
-      const dir = yield* fs.makeTempDirectoryScoped();
-      yield* fs.writeFileString(`${dir}/forge.json`, "{ not valid json");
-
-      const error = yield* readForgeConfigOptional(dir).pipe(Effect.flip);
-
-      expect(error).toBeInstanceOf(CliError);
-      expect(error.message).toBe("Invalid forge.json");
-    }).pipe(Effect.provide(NodeServices.layer)),
+      const token = yield* resolveApiToken(Option.none());
+      expect(Option.isNone(token)).toBe(true);
+    }).pipe(Effect.provide(ConfigProvider.layer(ConfigProvider.fromUnknown({ API_TOKEN: "" })))),
   );
 });
 

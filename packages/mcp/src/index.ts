@@ -58,8 +58,7 @@ export const createForgeMcpServer = (options: ForgeMcpServerOptions): Server => 
     { name: "@app/mcp", version: SERVER_VERSION },
     {
       capabilities: { tools: {} },
-      instructions:
-        "Use the Forge capability tools to inspect health, manage databases, tables, jobs, sites, plugins, uploads, and webhook forwarding.",
+      instructions: "Use the App capability tools to check health and manage notes.",
     },
   );
 

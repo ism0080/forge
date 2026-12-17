@@ -13,12 +13,6 @@
     "@app/core": "workspace:*",
     "effect": "4.2.1"
   },
-  "devDependencies": {
-    "drizzle-orm": "^0.45.2"
-  },
-  "peerDependencies": {
-    "drizzle-orm": "^0.45.2"
-  },
   "engines": {
     "node": ">=26"
   }

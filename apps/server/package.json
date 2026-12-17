@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "@app/core": "workspace:*",
+    "@app/db": "workspace:*",
     "@app/runtime": "workspace:*",
     "@distilled.cloud/s3": "1.0.0-rc.23",
     "@effect/platform-node": "4.2.1",

@@ -21,6 +21,7 @@ describe("ForgeStack", () => {
       databaseName: "custom-db",
       migrations: "./custom-migrations",
       assetsDirectory: "./dist",
+      apiToken: "test-token",
       forceDestroy: true,
     });
 

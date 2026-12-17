@@ -1,9 +1,7 @@
 import { readFileSync } from "node:fs";
-import { CliError, ForgeConfigFromJson, type ForgeConfig } from "@app/core";
-import { createClient } from "@app/sdk";
+import { CliError } from "@app/core";
 import * as Config from "effect/Config";
 import * as Effect from "effect/Effect";
-import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
@@ -12,37 +10,28 @@ export const cliError =
   (cause: unknown): CliError =>
     new CliError({ message, cause });
 
-export const readForgeConfig = (cwd: string = process.cwd()) =>
-  Effect.gen(function* () {
-    const fs = yield* FileSystem.FileSystem;
-    const raw = yield* fs
-      .readFileString(`${cwd}/forge.json`)
-      .pipe(Effect.mapError(cliError("Unable to read forge.json")));
-    return yield* Schema.decodeEffect(ForgeConfigFromJson)(raw).pipe(
-      Effect.mapError(cliError("Invalid forge.json")),
-    );
-  });
+const DEFAULT_API_BASE_URL = "http://localhost:8787";
 
-export const readForgeConfigOptional = (cwd: string = process.cwd()) =>
+export const resolveApiBaseUrl = (flag: Option.Option<string>) =>
   Effect.gen(function* () {
-    const fs = yield* FileSystem.FileSystem;
-    const exists = yield* fs.exists(`${cwd}/forge.json`).pipe(Effect.orElseSucceed(() => false));
-    if (!exists) {
-      return Option.none<ForgeConfig>();
+    const fromFlag = Option.getOrUndefined(flag);
+    if (fromFlag !== undefined && fromFlag.trim().length > 0) {
+      return fromFlag.trim();
     }
-    const config = yield* readForgeConfig(cwd);
-    return Option.some(config);
+    const fromEnv = yield* Config.String("API_BASE_URL").pipe(
+      Config.withDefault(DEFAULT_API_BASE_URL),
+    );
+    return fromEnv.trim().length > 0 ? fromEnv.trim() : DEFAULT_API_BASE_URL;
   });
 
-export const makeClient = (config: ForgeConfig) =>
+export const resolveApiToken = (flag: Option.Option<string>) =>
   Effect.gen(function* () {
-    const baseUrl = yield* Config.String("FORGE_API_BASE_URL").pipe(
-      Config.withDefault(config.apiBaseUrl),
-    );
-    return yield* Effect.try({
-      try: () => createClient({ baseUrl, siteId: config.siteId }),
-      catch: cliError("Unable to create forge client"),
-    });
+    const fromFlag = Option.getOrUndefined(flag);
+    if (fromFlag !== undefined && fromFlag.trim().length > 0) {
+      return Option.some(fromFlag.trim());
+    }
+    const fromEnv = yield* Config.String("API_TOKEN").pipe(Config.withDefault(""));
+    return fromEnv.trim().length > 0 ? Option.some(fromEnv.trim()) : Option.none<string>();
   });
 
 export const readCliVersion = (): string => {
