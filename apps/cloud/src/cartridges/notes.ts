@@ -9,6 +9,8 @@ import {
   type UpdateNoteInput,
 } from "@app/core";
 import {
+  type Cartridge,
+  cartridgeFromLayer,
   DELETE_NOTE_BY_ID_SQL,
   INSERT_NOTE_SQL,
   NoteRowSchema,
@@ -23,6 +25,7 @@ import {
   type NotesRepositoryApi,
 } from "@app/runtime";
 import { Clock, Effect, Layer, Schema } from "effect";
+import type { AppWorkerEnv } from "../env.js";
 
 const decodeNoteRow = Schema.decodeUnknownEffect(NoteRowSchema);
 const decodeNoteRows = Schema.decodeUnknownEffect(NoteRowsSchema);
@@ -137,3 +140,6 @@ export const makeD1NotesRepository = (db: D1Database): NotesRepositoryApi => {
 
 export const d1NotesRepositoryLayer = (db: D1Database): Layer.Layer<NotesRepository> =>
   Layer.sync(NotesRepository, () => makeD1NotesRepository(db));
+
+export const notesCartridge = (env: AppWorkerEnv): Cartridge<NotesRepository> =>
+  cartridgeFromLayer("notes", d1NotesRepositoryLayer(env.DB));

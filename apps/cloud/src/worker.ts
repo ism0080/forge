@@ -5,13 +5,9 @@ import { HttpRouter, HttpServer } from "effect/http";
 import {
   AuthMiddleware,
   AuthServiceLive,
-  CacheService,
   CorsMiddleware,
-  InMemoryCacheLayer,
-  NoopQueueLayer,
   type QueueHandler,
   type QueueMessage,
-  QueueService,
   RequestIdMiddleware,
   contentTypeFor,
   decodeAssetSegments,
@@ -20,25 +16,14 @@ import {
   makeLoggingConfigLayer,
   routes,
 } from "@app/runtime";
-import { kvCacheLayer } from "./cartridges/cache.js";
-import { d1NotesRepositoryLayer } from "./cartridges/notes.js";
-import { cloudflareQueueLayer, handleQueueBatch } from "./cartridges/queue.js";
-import { r2StorageLayer } from "./cartridges/storage.js";
+import { cacheCartridge } from "./cartridges/cache.js";
+import { notesCartridge } from "./cartridges/notes.js";
+import { handleQueueBatch, queueCartridge } from "./cartridges/queue.js";
+import { storageCartridge } from "./cartridges/storage.js";
+import type { AppWorkerEnv } from "./env.js";
 import { mcpRouterLayer } from "@app/mcp/http";
 
-export interface AppWorkerEnv {
-  readonly ASSETS: Fetcher;
-  readonly DB: D1Database;
-  readonly STORAGE: R2Bucket;
-  readonly CACHE?: KVNamespace;
-  readonly QUEUE?: Queue<QueueMessage>;
-  readonly API_TOKEN?: string;
-  readonly SESSION_SECRET?: string;
-  readonly CF_ACCESS_TEAM_DOMAIN?: string;
-  readonly CF_ACCESS_AUD?: string;
-  readonly LOG_LEVEL?: string;
-  readonly LOG_FORMAT?: string;
-}
+export type { AppWorkerEnv } from "./env.js";
 
 const ErrorResponseSchema = Schema.Struct({
   error: Schema.String,
@@ -121,18 +106,16 @@ const serveStaticAsset = async (request: Request, env: AppWorkerEnv): Promise<Re
   return withContentType(index, request, "index.html");
 };
 
-const makeCacheServiceLayer = (env: AppWorkerEnv): Layer.Layer<CacheService> =>
-  env.CACHE === undefined ? InMemoryCacheLayer : kvCacheLayer(env.CACHE);
-
-const makeQueueServiceLayer = (env: AppWorkerEnv): Layer.Layer<QueueService> =>
-  env.QUEUE === undefined ? NoopQueueLayer : cloudflareQueueLayer(env.QUEUE);
-
+// Cartridges are composed from their named `.layer` records. The worker builds a
+// fresh web handler per request and disposes it via `handler(request).finally(dispose)`,
+// so the request scope already tears down every cartridge layer; wrapping these in
+// `withCartridgeLifecycle` would only add redundant nested scopes.
 const makeServicesLayer = (env: AppWorkerEnv) =>
   Layer.mergeAll(
-    d1NotesRepositoryLayer(env.DB),
-    r2StorageLayer(env.STORAGE),
-    makeCacheServiceLayer(env),
-    makeQueueServiceLayer(env),
+    notesCartridge(env).layer,
+    storageCartridge(env).layer,
+    cacheCartridge(env).layer,
+    queueCartridge(env).layer,
     HttpServer.layerServices,
   );
 

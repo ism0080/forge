@@ -1,11 +1,14 @@
 import { StorageError, StorageNotFoundError } from "@app/core";
 import {
+  type Cartridge,
+  cartridgeFromLayer,
   cleanStorageKey,
   normalizeStoragePrefix,
   type StorageApi,
   StorageService,
 } from "@app/runtime";
 import { Effect, Layer } from "effect";
+import type { AppWorkerEnv } from "../env.js";
 
 const DELETE_BATCH_SIZE = 1000;
 
@@ -111,5 +114,8 @@ const makeStorage = (bucket: R2Bucket): StorageApi => {
 
 export const r2StorageLayer = (bucket: R2Bucket): Layer.Layer<StorageService> =>
   Layer.sync(StorageService, () => makeStorage(bucket));
+
+export const storageCartridge = (env: AppWorkerEnv): Cartridge<StorageService> =>
+  cartridgeFromLayer("storage", r2StorageLayer(env.STORAGE));
 
 export const makeR2StorageLayer = r2StorageLayer;

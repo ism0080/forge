@@ -59,6 +59,7 @@ export type { CacheEntry, CacheStore } from "./services/cache/in-memory.js";
 // Mail port
 export { type MailApi, MailError, type MailMessage, MailService } from "./services/mail/service.js";
 export { MailConsoleLayer } from "./services/mail/console.js";
+export { NoopMailLayer } from "./services/mail/noop.js";
 export {
   HttpResendClientLayer,
   type ResendClientApi,

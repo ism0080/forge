@@ -1,7 +1,16 @@
 /// <reference types="@cloudflare/workers-types" />
 
-import { QueueError, type QueueHandler, type QueueMessage, QueueService } from "@app/runtime";
+import {
+  type Cartridge,
+  cartridgeFromLayer,
+  NoopQueueLayer,
+  QueueError,
+  type QueueHandler,
+  type QueueMessage,
+  QueueService,
+} from "@app/runtime";
 import { Clock, Effect, Exit, Layer, Schema } from "effect";
+import type { AppWorkerEnv } from "../env.js";
 
 export {
   NoopQueueLayer,
@@ -34,6 +43,12 @@ export const makeCloudflareQueueLayer = (queue: Queue<QueueMessage>): Layer.Laye
   Layer.sync(QueueService, () => makeCloudflareQueue(queue));
 
 export const cloudflareQueueLayer = makeCloudflareQueueLayer;
+
+export const queueCartridge = (env: AppWorkerEnv): Cartridge<QueueService> =>
+  cartridgeFromLayer(
+    "queue",
+    env.QUEUE === undefined ? NoopQueueLayer : cloudflareQueueLayer(env.QUEUE),
+  );
 
 export const handleQueueBatch = (
   batch: MessageBatch<QueueMessage>,

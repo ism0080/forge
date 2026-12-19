@@ -1,7 +1,14 @@
 /// <reference types="@cloudflare/workers-types" />
 
-import { type CacheApi, CacheService } from "@app/runtime";
+import {
+  type CacheApi,
+  CacheService,
+  type Cartridge,
+  cartridgeFromLayer,
+  InMemoryCacheLayer,
+} from "@app/runtime";
 import { Duration, Effect, Layer, Option, Schema } from "effect";
+import type { AppWorkerEnv } from "../env.js";
 
 // Cloudflare KV rejects `expirationTtl` values below 60 seconds, so clamp
 // shorter cache TTLs up to the platform minimum.
@@ -88,5 +95,11 @@ export const makeKvCache = (kv: KVNamespace): CacheApi => {
 
 export const kvCacheLayer = (kv: KVNamespace): Layer.Layer<CacheService> =>
   Layer.sync(CacheService, () => makeKvCache(kv));
+
+export const cacheCartridge = (env: AppWorkerEnv): Cartridge<CacheService> =>
+  cartridgeFromLayer(
+    "cache",
+    env.CACHE === undefined ? InMemoryCacheLayer : kvCacheLayer(env.CACHE),
+  );
 
 export const makeKvCacheLayer = kvCacheLayer;
